@@ -110,6 +110,36 @@ No trained weights are shipped with the repository.
 New tables `screenings` and `predictions` hold this data; existing `reports`,
 `eye_images` and `users` tables are unchanged.
 
+### Admin account and console
+
+Public registration only creates patient accounts. Create (or reset) an
+administrator from the project root; credentials are read from environment
+variables or `--email` / `--password` / `--name`:
+
+```powershell
+$env:ADMIN_EMAIL = "admin@example.com"
+$env:ADMIN_PASSWORD = "choose-a-strong-password"
+$env:ADMIN_NAME = "Administrator"
+.\backend\.venv\Scripts\python.exe scripts\create_admin.py
+```
+
+Signing in with an administrator account lands on `/admin`. The console provides:
+
+* **Dashboard** (`/admin`) — user, screening, pending-review and
+  average-confidence counters; a 7-day stacked screening-activity chart;
+  predicted-class and decision breakdowns; the human-review queue with eye-image
+  preview and accept/reject modal; and recent screenings.
+* **Users** (`/admin/users`) — search accounts and activate or deactivate them.
+  Administrators cannot deactivate their own account or the last active admin.
+* **Screenings** (`/admin/screenings`) — every patient screening, filtered by
+  decision or searched by patient name/email.
+
+Admin endpoints (all require an admin token; patient tokens receive 403):
+`GET /api/v1/admin/overview`, `GET /api/v1/admin/users`,
+`PATCH /api/v1/admin/users/{id}/status`, `GET /api/v1/admin/screenings` and
+`GET /api/v1/admin/screenings/{id}/image` (streams any patient's stored image
+for review without loosening the patient-only ownership checks).
+
 ---
 
 ## Running locally

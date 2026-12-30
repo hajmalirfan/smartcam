@@ -4,7 +4,10 @@ import ProtectedRoute from '../components/common/ProtectedRoute'
 import { useAuth } from '../context/AuthContext'
 import Login from '../pages/auth/Login'
 import Register from '../pages/auth/Register'
+import AdminLayout from '../components/admin/AdminLayout'
 import AdminDashboard from '../pages/admin/Dashboard'
+import AdminUsers from '../pages/admin/Users'
+import AdminScreenings from '../pages/admin/Screenings'
 import PatientLayout from '../components/patient/PatientLayout'
 import PatientDashboard from '../pages/patient/Dashboard'
 import PatientNewScreening from '../pages/patient/NewScreening'
@@ -43,7 +46,11 @@ export default function AppRoutes() {
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
-        <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="users" element={<AdminUsers />} />
+          <Route path="screenings" element={<AdminScreenings />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
