@@ -1,0 +1,69 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# .../smart-eye-screening/backend
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables and backend/.env."""
+
+    model_config = SettingsConfigDict(
+        env_file=str(BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = "SmartEye API"
+    environment: str = "development"
+    api_v1_prefix: str = "/api/v1"
+
+    # Local PostgreSQL database (SmartEye is created by scripts/setup or manually).
+    database_url: str = "postgresql+psycopg2://smarteye:smarteye@127.0.0.1:5432/smarteye"
+
+    # Comma-separated list of origins allowed to call the API from a browser.
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # JWT configuration — override JWT_SECRET_KEY in backend/.env.
+    jwt_secret_key: str = "change-me-smarteye-jwt-secret"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+
+    # Login rate limiting.
+    login_max_attempts: int = 8
+    login_attempt_window_seconds: int = 300
+
+    # ------------------------------------------------------------------
+    # Eye screening pipeline (stages 2-4 from the project specification).
+    # These are initial, non-clinically-validated values and must be tuned
+    # on a labelled validation set before any real-world use.
+    # ------------------------------------------------------------------
+    ai_model_dir: str = str(BACKEND_DIR / "app" / "ai" / "weights")
+    # Confidence thresholds for the three-way decision:
+    #   confidence >= accept  -> ACCEPT
+    #   review <= confidence < accept -> HUMAN REVIEW
+    #   confidence < review   -> REJECT
+    ai_accept_threshold: float = 0.90
+    ai_review_threshold: float = 0.60
+    # The heuristic fallback (used when no trained MobileNetV2 model is
+    # installed) may never produce ACCEPT unless this is explicitly enabled.
+    ai_allow_unverified_accept: bool = False
+    # Stage 2 image-quality thresholds.
+    ai_blur_threshold: float = 60.0
+    ai_min_brightness: float = 45.0
+    ai_max_brightness: float = 210.0
+    ai_ear_open_threshold: float = 0.16
+    ai_blink_open_threshold: float = 0.55
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

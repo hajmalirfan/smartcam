@@ -1,0 +1,13 @@
+# Offline training / calibration / evaluation tools (Python 3.10-3.12).
+# The backend only needs the packages in backend/requirements.txt; this file
+# is for ai-model/ (train.py, calibrate.py, evaluate.py, predict.py).
+#
+# CPU wheels work everywhere:
+#   pip install -r requirements.txt
+# GPU (optional, Linux + CUDA 12): replace tensorflow-cpu with tensorflow[and-cuda]
+tensorflow-cpu>=2.18,<2.23
+numpy>=1.26,<3.0
+pillow>=10.0,<14.0
+scipy>=1.11,<2.0
+# Optional: only needed to open notebooks/*.ipynb
+jupyter>=1.0
