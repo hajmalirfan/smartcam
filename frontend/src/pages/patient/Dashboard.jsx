@@ -319,10 +319,6 @@ export default function Dashboard() {
             SmartEye AI anything about your eyes.
           </p>
           <div className="patient-hero__actions">
-            <Link to="/patient/assistant" className="btn btn--light">
-              <SparklesIcon />
-              Ask AI Assistant
-            </Link>
             <Link to="/patient/reports" className="btn btn--ghost-light">
               <DocumentIcon />
               View Reports
