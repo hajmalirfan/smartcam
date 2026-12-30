@@ -11,7 +11,7 @@ import {
   UserIcon,
 } from '../common/icons'
 import { useAuth } from '../../context/AuthContext'
-import AIChat from './AIChat'
+import AIChat from '../common/AIChat'
 
 const NAV_ITEMS = [
   { to: '/patient', label: 'Dashboard', icon: HomeIcon, end: true },

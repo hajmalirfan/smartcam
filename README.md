@@ -133,6 +133,13 @@ Signing in with an administrator account lands on `/admin`. The console provides
   Administrators cannot deactivate their own account or the last active admin.
 * **Screenings** (`/admin/screenings`) — every patient screening, filtered by
   decision or searched by patient name/email.
+* **AI Assistant** (`/admin/assistant`) — a dedicated chat page plus the floating
+  SmartEye AI launcher on every other admin page (the same chatbox patients use).
+  For administrators it answers console questions — dashboard metrics, user
+  management, the review queue, screenings and reports — before falling back to
+  the shared eye-health knowledge base. Conversations persist per account in the
+  browser, and the assistant is rule-based and on-device, so it works without an
+  external AI service.
 
 Admin endpoints (all require an admin token; patient tokens receive 403):
 `GET /api/v1/admin/overview`, `GET /api/v1/admin/users`,

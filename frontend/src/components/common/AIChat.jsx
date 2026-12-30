@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { getAssistantReply, SUGGESTED_PROMPTS } from '../../services/aiAssistant'
-import { CloseIcon, SendIcon, SparklesIcon, TrashIcon } from '../common/icons'
+import { CloseIcon, SendIcon, SparklesIcon, TrashIcon } from './icons'
+import { getAssistantReply, getSuggestedPrompts } from '../../services/aiAssistant'
 
 const MAX_STORED_MESSAGES = 60
 
@@ -18,16 +18,18 @@ function formatTime(timestamp) {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-function welcomeMessage(firstName) {
+function welcomeMessage(firstName, isAdmin) {
   return {
     id: createId(),
     role: 'assistant',
-    content: `Hi${firstName ? ` ${firstName}` : ''}! I'm SmartEye AI, your eye-health assistant.\n\nAsk me anything about eye screening, understanding your report or keeping your eyes healthy.`,
+    content: isAdmin
+      ? `Hi${firstName ? ` ${firstName}` : ''}! I'm SmartEye AI, your admin console assistant.\n\nAsk me how to use the dashboard, manage user accounts, work through the review queue, or anything about eye screening.`
+      : `Hi${firstName ? ` ${firstName}` : ''}! I'm SmartEye AI, your eye-health assistant.\n\nAsk me anything about eye screening, understanding your report or keeping your eyes healthy.`,
     createdAt: Date.now(),
   }
 }
 
-function loadMessages(storageKey, firstName) {
+function loadMessages(storageKey, firstName, isAdmin) {
   try {
     const raw = window.localStorage.getItem(storageKey)
     if (raw) {
@@ -43,23 +45,28 @@ function loadMessages(storageKey, firstName) {
   } catch {
     // Ignore corrupted storage and start a fresh conversation.
   }
-  return [welcomeMessage(firstName)]
+  return [welcomeMessage(firstName, isAdmin)]
 }
 
 /**
  * ChatGPT-style conversation surface, rendered either as a floating panel
  * (`variant="panel"`) or as the full-height card on the AI Assistant page.
+ * `audience="admin"` switches the greeting, suggestions and knowledge base to
+ * the administrator console; the default keeps the patient experience.
  */
-export default function AIChat({ variant = 'panel', onClose }) {
+export default function AIChat({ variant = 'panel', audience = 'patient', onClose }) {
   const { user } = useAuth()
   const firstName = (user?.fullName || '').trim().split(/\s+/)[0] || ''
+  const isAdmin = audience === 'admin'
+  const role = isAdmin ? 'admin' : 'patient'
 
   const storageKey = useMemo(
-    () => `smarteye.assistant.v1.${user?.email || 'guest'}`,
-    [user?.email],
+    () => `smarteye.assistant.v1.${isAdmin ? 'admin.' : ''}${user?.email || 'guest'}`,
+    [isAdmin, user?.email],
   )
+  const prompts = useMemo(() => getSuggestedPrompts(role), [role])
 
-  const [messages, setMessages] = useState(() => loadMessages(storageKey, firstName))
+  const [messages, setMessages] = useState(() => loadMessages(storageKey, firstName, isAdmin))
   const [draft, setDraft] = useState('')
   const [thinking, setThinking] = useState(false)
 
@@ -67,12 +74,12 @@ export default function AIChat({ variant = 'panel', onClose }) {
   const inputRef = useRef(null)
   const mountedRef = useRef(true)
 
-  // Reload the conversation if the signed-in account changes.
+  // Reload the conversation if the signed-in account or audience changes.
   useEffect(() => {
-    setMessages(loadMessages(storageKey, firstName))
+    setMessages(loadMessages(storageKey, firstName, isAdmin))
     setDraft('')
     setThinking(false)
-  }, [storageKey, firstName])
+  }, [storageKey, firstName, isAdmin])
 
   useEffect(() => {
     mountedRef.current = true
@@ -141,7 +148,10 @@ export default function AIChat({ variant = 'panel', onClose }) {
       setThinking(true)
 
       try {
-        const reply = await getAssistantReply(text, { userName: user?.fullName || '' })
+        const reply = await getAssistantReply(text, {
+          userName: user?.fullName || '',
+          role,
+        })
         if (!mountedRef.current) return
         setMessages((previous) => [
           ...previous,
@@ -165,7 +175,7 @@ export default function AIChat({ variant = 'panel', onClose }) {
         }
       }
     },
-    [thinking, user?.fullName],
+    [thinking, user?.fullName, role],
   )
 
   function handleSubmit(event) {
@@ -181,7 +191,7 @@ export default function AIChat({ variant = 'panel', onClose }) {
   }
 
   function handleNewChat() {
-    setMessages([welcomeMessage(firstName)])
+    setMessages([welcomeMessage(firstName, isAdmin)])
     setDraft('')
     setThinking(false)
     inputRef.current?.focus({ preventScroll: true })
@@ -205,7 +215,7 @@ export default function AIChat({ variant = 'panel', onClose }) {
             <strong>SmartEye AI</strong>
             <span className="ai-chat__status">
               <i aria-hidden="true" />
-              Eye-health assistant
+              {isAdmin ? 'Admin console assistant' : 'Eye-health assistant'}
             </span>
           </div>
         </div>
@@ -252,7 +262,7 @@ export default function AIChat({ variant = 'panel', onClose }) {
           <div className="ai-chat__suggestions" aria-label="Suggested questions">
             <span className="ai-chat__suggestions-label">Try asking</span>
             <div className="ai-chat__chips">
-              {SUGGESTED_PROMPTS.map((prompt) => (
+              {prompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"

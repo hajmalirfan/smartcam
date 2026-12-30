@@ -1,4 +1,4 @@
-import AIChat from '../../components/patient/AIChat'
+import AIChat from '../../components/common/AIChat'
 
 export default function AIAssistant() {
   return (

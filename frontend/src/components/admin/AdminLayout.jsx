@@ -7,32 +7,39 @@ import {
   LogoutIcon,
   MenuIcon,
   ShieldIcon,
+  SparklesIcon,
   UserIcon,
 } from '../common/icons'
 import { useAuth } from '../../context/AuthContext'
+import AIChat from '../common/AIChat'
 import { initialsFor } from '../../utils/format'
 
 const NAV_ITEMS = [
   { to: '/admin', label: 'Dashboard', icon: HomeIcon, end: true },
   { to: '/admin/users', label: 'Users', icon: UserIcon },
   { to: '/admin/screenings', label: 'Screenings', icon: DocumentIcon },
+  { to: '/admin/assistant', label: 'AI Assistant', icon: SparklesIcon },
 ]
 
 const PAGE_TITLES = {
   '/admin': 'Admin Dashboard',
   '/admin/users': 'User Management',
   '/admin/screenings': 'All Screenings',
+  '/admin/assistant': 'AI Assistant',
 }
 
 /**
  * Shell for the administrator console: same dark sidebar / sticky top bar as
- * the patient portal, with admin-only navigation and no patient AI chat.
+ * the patient portal, admin-only navigation, the floating admin AI assistant
+ * and the routed page content.
  */
 export default function AdminLayout() {
   const { user, logout } = useAuth()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
 
+  const isAssistantPage = location.pathname.startsWith('/admin/assistant')
   const pageTitle = PAGE_TITLES[location.pathname] || 'Admin Console'
   const displayName = user?.fullName || user?.full_name || user?.email?.split('@')[0] || 'Administrator'
   const email = user?.email || ''
@@ -45,6 +52,11 @@ export default function AdminLayout() {
   useEffect(() => {
     document.title = `${pageTitle} · SmartEye Admin`
   }, [pageTitle])
+
+  // The floating chat panel is not needed on the dedicated assistant page.
+  useEffect(() => {
+    if (isAssistantPage) setChatOpen(false)
+  }, [isAssistantPage])
 
   useEffect(() => {
     if (!sidebarOpen) return undefined
@@ -114,7 +126,10 @@ export default function AdminLayout() {
           <button
             type="button"
             className="patient-topbar__menu"
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => {
+              setChatOpen(false)
+              setSidebarOpen(true)
+            }}
             aria-label="Open navigation menu"
             aria-expanded={sidebarOpen}
           >
@@ -145,6 +160,27 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      {!isAssistantPage && !chatOpen && !sidebarOpen ? (
+        <button
+          type="button"
+          className="ai-launcher"
+          onClick={() => {
+            setSidebarOpen(false)
+            setChatOpen(true)
+          }}
+          aria-label="Open SmartEye AI Assistant"
+          title="SmartEye AI"
+        >
+          <span className="ai-launcher__icon" aria-hidden="true">
+            <SparklesIcon />
+          </span>
+        </button>
+      ) : null}
+
+      {!isAssistantPage && chatOpen ? (
+        <AIChat variant="panel" audience="admin" onClose={() => setChatOpen(false)} />
+      ) : null}
     </div>
   )
 }

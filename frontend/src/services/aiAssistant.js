@@ -14,6 +14,18 @@ export const SUGGESTED_PROMPTS = [
   'How do I take a good eye photo?',
 ]
 
+export const ADMIN_SUGGESTED_PROMPTS = [
+  'How do I review a screening?',
+  'How do I manage user accounts?',
+  'What does the dashboard show?',
+  'How does eye screening work?',
+]
+
+/** Suggested starter questions for the signed-in audience. */
+export function getSuggestedPrompts(role) {
+  return role === 'admin' ? ADMIN_SUGGESTED_PROMPTS : SUGGESTED_PROMPTS
+}
+
 const DISCLAIMER =
   'I can share general eye-health information, but I cannot diagnose conditions or replace an eye-care professional.'
 
@@ -85,6 +97,52 @@ const RULES = [
   },
 ]
 
+const ADMIN_RULES = [
+  {
+    test: /\b(hi|hello|hey|hiya|good\s+(morning|afternoon|evening))\b/i,
+    reply: ({ firstName }) =>
+      `Hi${firstName ? ` ${firstName}` : ''}! I'm SmartEye AI, your admin console assistant.\n\nI can walk you through the dashboard, user management, screenings and the review queue, or answer general eye-screening and eye-health questions.\n\nWhat would you like to know?`,
+  },
+  {
+    test: /\b(what can you do|who are you|your name|how can you help|what do you do)\b/i,
+    reply: () =>
+      `I'm SmartEye AI, your assistant for the SmartEye admin console. Here's what I can help with:\n\n• Explaining the dashboard counters, model-usage chart and outcomes breakdown\n• Walking you through the human-review queue and Accept / Reject decisions\n• Managing user accounts (searching, activating and deactivating)\n• Finding and filtering screenings on the Screenings page\n• Explaining how the AI screening pipeline works and what reports contain\n\nJust ask a question about any of these.`,
+  },
+  {
+    test: /\b(review|review queue|human review|pending|accept|reject|queue|specialist decision)\b/i,
+    reply: () =>
+      `The human-review queue lives on the Dashboard and lists every screening whose AI confidence fell in the review band (60–90%) or was produced by the demo heuristic classifier.\n\nTo review a case:\n1. Open the Dashboard and find the case under Human review queue.\n2. Click Review case to open the eye image alongside the AI suggestion, confidence and reasons for review.\n3. Add an optional reviewer note, then choose Accept result or Reject result.\n\n• Accept confirms the AI result, updates the patient's report with your name and marks the case Reviewed.\n• Reject removes the pending report, records the case as rejected and asks the patient to retake the photo.\n\nEvery decision is final for that case — a reviewed screening leaves the queue immediately.`,
+  },
+  {
+    test: /\b(dashboard|overview|statistic|stats|metric|kpi|model usage|usage chart|activity chart|class distribution|average confidence|avg\.? confidence|decision split|outcomes?)\b/i,
+    reply: () =>
+      `The Dashboard gives you a live snapshot of the whole clinic:\n\n• Top cards: total users (patients and admins), total screenings, pending reviews and average confidence across analysed images.\n• Model usage: a 7-day chart of screening runs stacked by decision — accepted (green), human review (amber) and rejected (red).\n• Model & outcomes: predicted-class distribution (Normal, Cataract, Pterygium), the accepted / in-review / rejected split and the classifier currently in use.\n• Human review queue and Recent screenings for quick follow-up.\n\nCounters refresh whenever you return to the Dashboard or finish a review.`,
+  },
+  {
+    test: /\b(user management|manage users|user accounts?|add (a )?user|create (a )?user|new user|register|activate|deactivate|disabl|enabl|block|unblock|last admin|search users|list users)\b/i,
+    reply: () =>
+      `Open Users from the sidebar to see every registered account with its role, status, screening count and join date.\n\n• Search by name or email to narrow the list.\n• Use Deactivate to block sign-in and Activate to restore it — the change applies immediately.\n• Safety rules: you cannot deactivate your own account, and the last active administrator cannot be deactivated.\n\nNew patient accounts are created through the public Register page. The console does not create accounts, change roles or reset passwords yet.`,
+  },
+  {
+    test: /\b(all screenings|screening history|screenings page|screenings tab|filter|filtering|search screenings|list of screenings|recent screenings|view screenings|find (a )?screening)\b/i,
+    reply: () =>
+      `The Screenings page shows every patient's AI screening runs, newest first, with patient name and email, AI result, confidence, decision, review status and submission time.\n\nUse the decision dropdown to filter by Accepted, Human review or Rejected, and search by patient name or email. The page lists up to the latest 100 matching runs.\n\nThe latest few runs also appear in the Recent screenings panel on the Dashboard. For a case that still needs a decision, use the Human review queue instead.`,
+  },
+  {
+    test: /\b(report|result|results|finding|findings|outcome|risk|heatmap|grading|grade)\b/i,
+    reply: () =>
+      `Each analysed screening produces a report for the patient containing the predicted class, confidence level, risk level, findings and next-step recommendation.\n\nWhat review decisions do to reports:\n• Pending human review — the patient sees a preliminary report marked as waiting for a specialist.\n• Accept — the report is updated to a confirmed specialist-reviewed result with your note.\n• Reject — the pending report is removed and the patient is asked to retake the photo.\n\nYou can see every screening's current decision and review state on the Screenings page; image-level reports stay private to the patient who owns them.`,
+  },
+  {
+    test: /\b(account|profile|email|password|login|log in|sign in|sign out|logout)\b/i,
+    reply: () =>
+      `Your administrator name and email are shown at the bottom of the sidebar, and the top bar confirms you are signed in as an Administrator.\n\nUse Sign Out at the bottom of the sidebar to end your session. The admin console does not currently include profile editing or password reset — contact another administrator if your credentials need updating.`,
+  },
+]
+
+const ADMIN_FALLBACK_REPLY =
+  `I'm still learning, so I don't have a specific answer for that yet.\n\nI can help with questions about:\n• Dashboard counters, model usage and outcomes\n• Reviewing screenings in the human-review queue\n• Managing user accounts and browsing all screenings\n• How SmartEye eye screening works and what reports contain\n\nCould you try rephrasing your question? ${DISCLAIMER}`
+
 const FALLBACK_REPLY =
   `I'm still learning, so I don't have a specific answer for that yet.\n\nI can help with questions about:\n• How SmartEye eye screening works\n• Understanding your screening report\n• Tips for healthy eyes and clear eye photos\n• Your account and profile\n\nCould you try rephrasing your question? ${DISCLAIMER}`
 
@@ -98,13 +156,14 @@ function delay(ms) {
  * Returns an assistant reply for the given user message.
  *
  * @param {string} message
- * @param {{ userName?: string }} [context]
+ * @param {{ userName?: string, role?: 'patient' | 'admin' }} [context]
  * @returns {Promise<string>}
  */
 export async function getAssistantReply(message, context = {}) {
   const text = String(message || '').trim()
   const fullName = context.userName || ''
   const firstName = fullName.trim().split(/\s+/)[0] || ''
+  const isAdmin = context.role === 'admin'
 
   // Small human-like pause so the typing indicator is visible.
   const thinkMs = Math.min(1200, 550 + text.length * 12)
@@ -112,10 +171,13 @@ export async function getAssistantReply(message, context = {}) {
 
   if (!text) return 'Please type a question and I’ll do my best to help.'
 
-  const rule = RULES.find((candidate) => candidate.test.test(text))
+  // Administrators get console-specific answers first, then the shared
+  // eye-health knowledge base; patients keep the original behaviour.
+  const rules = isAdmin ? [...ADMIN_RULES, ...RULES] : RULES
+  const rule = rules.find((candidate) => candidate.test.test(text))
   if (rule) {
     return typeof rule.reply === 'function' ? rule.reply({ firstName, fullName }) : rule.reply
   }
 
-  return FALLBACK_REPLY
+  return isAdmin ? ADMIN_FALLBACK_REPLY : FALLBACK_REPLY
 }

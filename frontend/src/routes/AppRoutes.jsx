@@ -8,6 +8,7 @@ import AdminLayout from '../components/admin/AdminLayout'
 import AdminDashboard from '../pages/admin/Dashboard'
 import AdminUsers from '../pages/admin/Users'
 import AdminScreenings from '../pages/admin/Screenings'
+import AdminAIAssistant from '../pages/admin/AIAssistant'
 import PatientLayout from '../components/patient/PatientLayout'
 import PatientDashboard from '../pages/patient/Dashboard'
 import PatientNewScreening from '../pages/patient/NewScreening'
@@ -50,6 +51,7 @@ export default function AppRoutes() {
           <Route index element={<AdminDashboard />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="screenings" element={<AdminScreenings />} />
+          <Route path="assistant" element={<AdminAIAssistant />} />
         </Route>
       </Route>
 
