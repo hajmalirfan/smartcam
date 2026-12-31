@@ -123,6 +123,10 @@ $env:ADMIN_NAME = "Administrator"
 .\backend\.venv\Scripts\python.exe scripts\create_admin.py
 ```
 
+Administrators sign in with their email and password, just like patients. The
+backend checks the account role and returns an access/refresh token pair after
+successful authentication; the frontend then routes administrators to `/admin`.
+
 Signing in with an administrator account lands on `/admin`. The console provides:
 
 * **Dashboard** (`/admin`) — user, screening, pending-review and

@@ -53,13 +53,8 @@ export const authService = {
 
   /**
    * POST /auth/login
-   * Expected 200 body:
-   * {
-   *   "access_token": "...",
-   *   "refresh_token": "...",
-   *   "token_type": "bearer",
-   *   "user": { "id": 1, "email": "...", "full_name": "...", "role": "patient" | "admin" }
-   * }
+   *
+   * All active users receive tokens after their email and password are verified.
    */
   async login({ email, password, remember = false }) {
     const payload = await apiRequest('/auth/login', {
