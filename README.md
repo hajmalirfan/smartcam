@@ -251,7 +251,7 @@ Steps:
    * `JWT_SECRET_KEY` is generated automatically by Render.
 4. If Render assigns different service names/URLs, update:
    * `CORS_ORIGINS` on the backend (e.g. `https://smarteye-web.onrender.com`)
-   * `VITE_API_BASE_URL` on the static site (e.g. `https://smarteye-api.onrender.com/api/v1`, including `/api/v1`).
+   * `VITE_API_BASE_URL` on the static site (currently `https://smarteye-backend-36bj.onrender.com/api/v1`, including `/api/v1`; also set in `frontend/.env.production`).
    `VITE_*` variables are baked in at build time — redeploy the static site after changing them.
 5. Create an admin account from your machine (or a Render shell) once the database is reachable:
    `python scripts/create_admin.py --email admin@example.com --password "StrongPass123" --name "Administrator"`.

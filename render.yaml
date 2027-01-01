@@ -72,7 +72,7 @@ services:
         value: 20.18.0
       # Baked into the bundle at build time; must include /api/v1.
       - key: VITE_API_BASE_URL
-        value: https://smarteye-api.onrender.com/api/v1
+        value: https://smarteye-backend-36bj.onrender.com/api/v1
     routes:
       # SPA fallback so client-side routes like /patient/screening/1 work on refresh.
       - type: rewrite
