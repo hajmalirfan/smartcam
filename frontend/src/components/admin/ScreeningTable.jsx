@@ -44,25 +44,27 @@ export default function ScreeningTable({ items }) {
                     </div>
                   </div>
                 </td>
-                <td>
+                <td data-label={t('AI result')}>
                   {item.predicted_class_label ? (
                     <span className="admin-table__result">{bt(item.predicted_class_label)}</span>
                   ) : (
                     <span className="admin-table__muted">{t('Not analysed')}</span>
                   )}
                 </td>
-                <td>{formatPercent(item.confidence)}</td>
-                <td>
+                <td data-label={t('Confidence')}>{formatPercent(item.confidence)}</td>
+                <td data-label={t('Decision')}>
                   <span className={`badge ${decision.className}`}>{bt(decision.label)}</span>
                 </td>
-                <td>
+                <td data-label={t('Review')}>
                   {review ? (
                     <span className={`badge ${review.className}`}>{t(review.label)}</span>
                   ) : (
                     <span className="admin-table__muted">—</span>
                   )}
                 </td>
-                <td className="admin-table__date">{formatDateTime(item.created_at)}</td>
+                <td className="admin-table__date" data-label={t('Date')}>
+                  {formatDateTime(item.created_at)}
+                </td>
               </tr>
             )
           })}

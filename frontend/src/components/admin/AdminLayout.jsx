@@ -109,6 +109,11 @@ export default function AdminLayout() {
 
         <div className="patient-sidebar__spacer" />
 
+        <div className="patient-sidebar__lang">
+          <span className="patient-sidebar__lang-label">{t('Language')}</span>
+          <LanguageSwitcher tone="light" />
+        </div>
+
         <div className="patient-sidebar__user">
           <span className="patient-avatar patient-avatar--sm" aria-hidden="true">
             {initials}

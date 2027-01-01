@@ -119,6 +119,11 @@ export default function PatientLayout() {
 
         <div className="patient-sidebar__spacer" />
 
+        <div className="patient-sidebar__lang">
+          <span className="patient-sidebar__lang-label">{t('Language')}</span>
+          <LanguageSwitcher tone="light" />
+        </div>
+
         <div className="patient-sidebar__user">
           <span className="patient-avatar patient-avatar--sm" aria-hidden="true">
             {initials}
@@ -140,7 +145,10 @@ export default function PatientLayout() {
           <button
             type="button"
             className="patient-topbar__menu"
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => {
+              setChatOpen(false)
+              setSidebarOpen(true)
+            }}
             aria-label={t('Open navigation menu')}
             aria-expanded={sidebarOpen}
           >
@@ -174,7 +182,7 @@ export default function PatientLayout() {
         </main>
       </div>
 
-      {!isAssistantPage && !chatOpen ? (
+      {!isAssistantPage && !chatOpen && !sidebarOpen ? (
         <button
           type="button"
           className="ai-launcher"

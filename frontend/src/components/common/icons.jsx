@@ -217,3 +217,12 @@ export function RefreshIcon() {
     </Icon>
   )
 }
+
+export function SwitchCameraIcon() {
+  return (
+    <Icon>
+      <path d="M4.5 7.5a2.25 2.25 0 0 1 2.25-2.25h1.6l1.15-1.5h5l1.15 1.5h1.6a2.25 2.25 0 0 1 2.25 2.25v10.5a2.25 2.25 0 0 1-2.25 2.25H6.75a2.25 2.25 0 0 1-2.25-2.25V7.5Z" />
+      <path d="M9.6 11 8.1 12.5l1.5 1.5M14.4 11l1.5 1.5-1.5 1.5M8.1 12.5h7.8" />
+    </Icon>
+  )
+}

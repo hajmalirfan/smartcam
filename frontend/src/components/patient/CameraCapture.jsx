@@ -7,6 +7,7 @@ import {
   CloseIcon,
   EyeIcon,
   RefreshIcon,
+  SwitchCameraIcon,
   UploadIcon,
 } from '../common/icons'
 import { useI18n } from '../../i18n/LanguageContext'
@@ -54,6 +55,15 @@ const MAX_STORED_GUIDE = { status: 'loading', message: 'Loading eye detector...'
 const BASE_URL = import.meta.env.BASE_URL || '/'
 const WASM_PATH = `${BASE_URL}mediapipe/wasm`
 const FACE_MODEL_PATH = `${BASE_URL}models/face_landmarker.task`
+
+/** Phones and tablets have a back camera that gives sharper macro eye shots. */
+function isMobileCameraDevice() {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua)
+  const touchMac = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+  return mobileUa || touchMac
+}
 
 // The detector is shared between camera sessions and only loaded once.
 let faceLandmarkerPromise = null
@@ -254,6 +264,14 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
   const [attempt, setAttempt] = useState(0)
   const [detectorState, setDetectorState] = useState('loading') // 'loading' | 'ready' | 'unavailable'
   const [guide, setGuide] = useState(MAX_STORED_GUIDE)
+  // Mobile opens on the back camera; desktops open on the front webcam.
+  const [facingMode, setFacingMode] = useState(() =>
+    isMobileCameraDevice() ? 'environment' : 'user',
+  )
+  const [videoDevices, setVideoDevices] = useState([])
+  const [activeDeviceId, setActiveDeviceId] = useState('')
+  const [requestedDeviceId, setRequestedDeviceId] = useState('')
+  const isMobile = isMobileCameraDevice()
 
   const stopStream = useCallback(() => {
     if (streamRef.current) {
@@ -322,22 +340,32 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
 
       try {
         let stream
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: {
-              facingMode: { ideal: 'user' },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 },
-            },
-          })
-        } catch (err) {
-          if (err?.name === 'OverconstrainedError' || err?.name === 'ConstraintNotSatisfiedError') {
-            stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true })
-          } else {
-            throw err
+        let lastError
+        const videoBase = { width: { ideal: 1920 }, height: { ideal: 1080 } }
+        const videoOptions = []
+        if (requestedDeviceId) {
+          videoOptions.push({ ...videoBase, deviceId: { exact: requestedDeviceId } })
+        }
+        videoOptions.push({ ...videoBase, facingMode: { ideal: facingMode } })
+        videoOptions.push(true)
+
+        for (const video of videoOptions) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: false, video })
+            break
+          } catch (err) {
+            lastError = err
+            // A denied permission will not succeed on retry — surface it now.
+            if (
+              err?.name === 'NotAllowedError' ||
+              err?.name === 'PermissionDeniedError' ||
+              err?.name === 'SecurityError'
+            ) {
+              throw err
+            }
           }
         }
+        if (!stream) throw lastError
 
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop())
@@ -368,6 +396,20 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
           // Optional camera tuning — not every browser/device supports it.
         }
 
+        const activeTrack = stream.getVideoTracks()[0]
+        const activeSettings = activeTrack?.getSettings?.() || {}
+        if (!cancelled) {
+          setActiveDeviceId(activeSettings.deviceId || requestedDeviceId || '')
+        }
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices()
+          if (!cancelled) {
+            setVideoDevices(devices.filter((device) => device.kind === 'videoinput'))
+          }
+        } catch {
+          // Device enumeration is optional — the facing-mode toggle still works.
+        }
+
         const video = videoRef.current
         if (video) {
           video.srcObject = stream
@@ -392,7 +434,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
       stopStream()
       revokeCapture()
     }
-  }, [open, attempt, stopStream, revokeCapture])
+  }, [open, attempt, facingMode, requestedDeviceId, stopStream, revokeCapture])
 
   const evaluateFrame = useCallback((result, video, stage) => {
     const videoWidth = video.videoWidth
@@ -664,6 +706,26 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
     onSwitchToUpload?.()
   }
 
+  function handleSwitchCamera() {
+    if (status !== 'live') return
+    setError('')
+    if (videoDevices.length > 1) {
+      const currentId = activeDeviceId || requestedDeviceId
+      const currentIndex = videoDevices.findIndex((device) => device.deviceId === currentId)
+      const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % videoDevices.length : 0
+      const next = videoDevices[nextIndex]
+      if (next?.deviceId && next.deviceId !== currentId) {
+        setRequestedDeviceId(next.deviceId)
+        return
+      }
+    }
+    // Fall back to flipping facingMode when devices cannot be enumerated.
+    setRequestedDeviceId('')
+    setFacingMode((mode) => (mode === 'environment' ? 'user' : 'environment'))
+  }
+
+  const showSwitchCamera = status === 'live' && (videoDevices.length > 1 || isMobile)
+
   // Render through a portal on <body> so page animations/transforms on
   // ancestors cannot trap this fixed-position overlay inside the page card.
   return createPortal(
@@ -718,6 +780,19 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
                     <i aria-hidden="true" />
                     {t('Camera live')}
                   </span>
+
+                  {showSwitchCamera ? (
+                    <button
+                      type="button"
+                      className="camera-switch"
+                      onClick={handleSwitchCamera}
+                      aria-label={t('Switch camera')}
+                      title={t('Switch camera')}
+                    >
+                      <SwitchCameraIcon />
+                      <span>{t('Switch camera')}</span>
+                    </button>
+                  ) : null}
 
                   <svg
                     className={`camera-guide camera-guide--${effectiveGuide.status}`}

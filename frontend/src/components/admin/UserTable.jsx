@@ -35,18 +35,18 @@ export default function UserTable({ users, onToggle, busyId, currentUserId }) {
                     </div>
                   </div>
                 </td>
-                <td>
+                <td data-label={t('Role')}>
                   <span className={`badge ${user.role === 'admin' ? 'badge--violet' : 'badge--blue'}`}>
                     {user.role === 'admin' ? t('Administrator') : t('Patient')}
                   </span>
                 </td>
-                <td>
+                <td data-label={t('Status')}>
                   <span className={`badge ${user.is_active ? 'badge--green' : 'badge--slate'}`}>
                     {user.is_active ? t('Active') : t('Inactive')}
                   </span>
                 </td>
-                <td>{user.screening_count}</td>
-                <td>{formatDate(user.created_at)}</td>
+                <td data-label={t('Screenings')}>{user.screening_count}</td>
+                <td data-label={t('Joined')}>{formatDate(user.created_at)}</td>
                 <td className="admin-table__actions">
                   {isSelf ? (
                     <span className="admin-table__self">{t('Current account')}</span>
