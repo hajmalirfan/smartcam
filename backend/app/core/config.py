@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     # Comma-separated list of origins allowed to call the API from a browser.
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Where uploaded eye images are stored. Defaults to backend/uploads; on a
+    # host with an ephemeral filesystem (e.g. Render) point this at a mounted
+    # persistent disk, e.g. UPLOAD_DIR=/var/data/uploads.
+    upload_dir: str = str(BACKEND_DIR / "uploads")
+
     # JWT configuration — override JWT_SECRET_KEY in backend/.env.
     jwt_secret_key: str = "change-me-smarteye-jwt-secret"
     jwt_algorithm: str = "HS256"

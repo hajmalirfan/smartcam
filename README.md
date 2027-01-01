@@ -223,6 +223,49 @@ Configuration (environment or `backend/.env`):
 | `GEMINI_MODEL` | `gemini-4-hydrogen` | Gemini model used by the assistant |
 | `GEMINI_API_URL` | `…/v1beta/interactions` | Interactions API endpoint |
 | `GEMINI_TIMEOUT_SECONDS` | `180` | upstream request timeout |
+| `UPLOAD_DIR` | `backend/uploads` | where uploaded eye images are stored (set to a mounted disk path on hosts with ephemeral storage) |
+
+---
+
+## Deploying to Render
+
+The repository contains a Render Blueprint (`render.yaml`) that creates:
+
+* **`smarteye-api`** — Python web service (`rootDir: backend`) running
+  `bash build.sh` (`pip install -r requirements.txt`, then swaps mediapipe's
+  non-headless OpenCV for `opencv-python-headless` so it works without libGL)
+  and starting `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+  Health check: `/health`.
+* **`smarteye-web`** — static site (`rootDir: frontend`) running
+  `npm ci && npm run build`, publishing `dist`, with an SPA rewrite
+  (`/* → /index.html`).
+
+Steps:
+
+1. Push the repository to GitHub.
+2. In Render: **New → Blueprint**, select the repository, and apply.
+3. Fill in the secret/required environment variables when prompted:
+   * `DATABASE_URL` on `smarteye-api` — your Neon PostgreSQL URL using
+     `postgresql+psycopg2://...?sslmode=require` (tables are auto-created on first boot).
+   * `GEMINI_API_KEY` on `smarteye-api` — optional, needed for AI chat.
+   * `JWT_SECRET_KEY` is generated automatically by Render.
+4. If Render assigns different service names/URLs, update:
+   * `CORS_ORIGINS` on the backend (e.g. `https://smarteye-web.onrender.com`)
+   * `VITE_API_BASE_URL` on the static site (e.g. `https://smarteye-api.onrender.com/api/v1`, including `/api/v1`).
+   `VITE_*` variables are baked in at build time — redeploy the static site after changing them.
+5. Create an admin account from your machine (or a Render shell) once the database is reachable:
+   `python scripts/create_admin.py --email admin@example.com --password "StrongPass123" --name "Administrator"`.
+
+Notes for Render:
+
+* The backend's local disk is **ephemeral** on free instances, so uploaded eye
+  images disappear on redeploy/restart. Attach a Render Disk (paid) mounted at
+  `/var/data` and set `UPLOAD_DIR=/var/data/uploads` to persist them.
+* Free instances have 512 MB RAM; if the service is restarted for memory,
+  upgrade to a paid instance type. `tensorflow-cpu` is only imported when a
+  trained classifier is installed in `backend/app/ai/weights/`.
+* Token revocation and login rate limiting are in-process memory, which is fine
+  for a single instance.
 
 ---
 

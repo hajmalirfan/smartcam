@@ -1,0 +1,78 @@
+# Render Blueprint for SmartEye (backend API + frontend static site).
+#
+# Use: Render Dashboard -> New -> Blueprint -> select this repository.
+#
+# IMPORTANT: service names must be unique on Render. If you rename either
+# service, update the two URLs below to match:
+#   - CORS_ORIGINS on smarteye-api  -> https://<frontend-service>.onrender.com
+#   - VITE_API_BASE_URL on smarteye-web -> https://<backend-service>.onrender.com/api/v1
+
+services:
+  # -------------------------------------------------------------------------
+  # Backend — FastAPI (Python)
+  # -------------------------------------------------------------------------
+  - type: web
+    name: smarteye-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: bash build.sh
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: ENVIRONMENT
+        value: production
+      # PostgreSQL URL. Paste your Neon URL and change postgresql:// to
+      # postgresql+psycopg2://, keeping ?sslmode=require.
+      - key: DATABASE_URL
+        sync: false
+      # Generated once by Render and kept secret.
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # Browser origin allowed to call the API (the static site URL).
+      - key: CORS_ORIGINS
+        value: https://smarteye-web.onrender.com
+      # Gemini key for the SmartEye AI Assistant (optional at runtime).
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-4-hydrogen
+      # Screening thresholds (defaults shown; uncomment to override).
+      # - key: AI_ACCEPT_THRESHOLD
+      #   value: "0.90"
+      # - key: AI_REVIEW_THRESHOLD
+      #   value: "0.60"
+      # - key: AI_ALLOW_UNVERIFIED_ACCEPT
+      #   value: "false"
+      # Uploaded images live on the instance's ephemeral filesystem by default.
+      # For persistence across deploys, attach a paid Render disk and set:
+      #   disk:
+      #     name: smarteye-uploads
+      #     mountPath: /var/data
+      #     sizeGB: 1
+      #   envVars: UPLOAD_DIR=/var/data/uploads
+
+  # -------------------------------------------------------------------------
+  # Frontend — React + Vite static site
+  # -------------------------------------------------------------------------
+  - type: web
+    name: smarteye-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      # Baked into the bundle at build time; must include /api/v1.
+      - key: VITE_API_BASE_URL
+        value: https://smarteye-api.onrender.com/api/v1
+    routes:
+      # SPA fallback so client-side routes like /patient/screening/1 work on refresh.
+      - type: rewrite
+        source: /*
+        destination: /index.html

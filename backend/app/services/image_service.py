@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from app.core.config import BACKEND_DIR
+from app.core.config import get_settings
 from app.models.eye_image import EyeImage
 from app.utils.exceptions import api_error
 
@@ -24,7 +24,8 @@ ALLOWED_TYPES: dict[str, tuple[str, str]] = {
     ".pdf": ("application/pdf", "pdf"),
 }
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
-UPLOAD_ROOT = BACKEND_DIR / "uploads"
+# Configurable via UPLOAD_DIR (defaults to backend/uploads).
+UPLOAD_ROOT = Path(get_settings().upload_dir)
 
 
 @dataclass(frozen=True)

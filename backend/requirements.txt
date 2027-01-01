@@ -9,7 +9,7 @@ argon2-cffi>=23.1,<26.0
 python-multipart>=0.0.9,<1.0
 requests>=2.31,<3.0
 # Screening pipeline (image quality checks, eye crops, PDF uploads)
-numpy>=2.0,<3.0
+numpy>=1.26,<3.0
 opencv-python-headless>=4.10
 mediapipe>=0.10.14
 pymupdf>=1.24
