@@ -51,6 +51,12 @@ const EAR_OPEN_THRESHOLD = 0.16
 const BLINK_OPEN_THRESHOLD = 0.55
 const DETECT_INTERVAL_MS = 90
 const MAX_STORED_GUIDE = { status: 'loading', message: 'Loading eye detector...', eyes: [] }
+// Mirrors the backend sharpness score (contrast-normalised Laplacian variance
+// on a 256 px copy) so we can warn about a soft photo before submitting it.
+const SHARPNESS_LONG_SIDE = 256
+const SHARPNESS_CONTRAST_REF = 64
+const SHARPNESS_CONTRAST_FLOOR = 8
+const SHARPNESS_MIN_SCORE = 60
 
 const BASE_URL = import.meta.env.BASE_URL || '/'
 const WASM_PATH = `${BASE_URL}mediapipe/wasm`
@@ -245,6 +251,56 @@ function eyeCropFromBox(bbox, videoWidth, videoHeight) {
 }
 
 /**
+ * Same sharpness formula as the backend: contrast-normalised variance of the
+ * Laplacian on a 256 px grayscale copy of the captured eye crop.
+ */
+function measureCanvasSharpness(sourceCanvas) {
+  const width = sourceCanvas.width
+  const height = sourceCanvas.height
+  if (!width || !height) return null
+  const scale = Math.min(1, SHARPNESS_LONG_SIDE / Math.max(width, height))
+  const w = Math.max(8, Math.round(width * scale))
+  const h = Math.max(8, Math.round(height * scale))
+  const scratch = document.createElement('canvas')
+  scratch.width = w
+  scratch.height = h
+  const context = scratch.getContext('2d', { willReadFrequently: true })
+  if (!context) return null
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(sourceCanvas, 0, 0, width, height, 0, 0, w, h)
+  const pixels = context.getImageData(0, 0, w, h).data
+  const gray = new Float32Array(w * h)
+  let sum = 0
+  for (let i = 0; i < gray.length; i += 1) {
+    const offset = i * 4
+    const value = 0.299 * pixels[offset] + 0.587 * pixels[offset + 1] + 0.114 * pixels[offset + 2]
+    gray[i] = value
+    sum += value
+  }
+  const mean = sum / gray.length
+  let variance = 0
+  for (let i = 0; i < gray.length; i += 1) {
+    const diff = gray[i] - mean
+    variance += diff * diff
+  }
+  variance /= gray.length
+  let laplacian = 0
+  let count = 0
+  for (let y = 1; y < h - 1; y += 1) {
+    for (let x = 1; x < w - 1; x += 1) {
+      const index = y * w + x
+      const value = gray[index - w] + gray[index + w] + gray[index - 1] + gray[index + 1] - 4 * gray[index]
+      laplacian += value * value
+      count += 1
+    }
+  }
+  if (!count) return null
+  const contrast = Math.max(Math.sqrt(variance), SHARPNESS_CONTRAST_FLOOR)
+  return (laplacian / count) * (SHARPNESS_CONTRAST_REF / contrast) ** 2
+}
+
+/**
  * Full-screen modal that opens the device camera, locks onto the human eye
  * with MediaPipe Face Landmarker and only captures the eye region once an open
  * eye is positioned inside the on-screen eye guide.
@@ -261,6 +317,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
   const [status, setStatus] = useState('starting') // 'starting' | 'live' | 'captured' | 'error'
   const [error, setError] = useState('')
   const [captured, setCaptured] = useState(null) // { file, url }
+  const [captureBlurry, setCaptureBlurry] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [detectorState, setDetectorState] = useState('loading') // 'loading' | 'ready' | 'unavailable'
   const [guide, setGuide] = useState(MAX_STORED_GUIDE)
@@ -323,6 +380,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
     let cancelled = false
 
     setCaptured(null)
+    setCaptureBlurry(false)
     setError('')
     setStatus('starting')
     targetBoxRef.current = null
@@ -662,6 +720,8 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
     }
     // Draw only the eye region — the rest of the face is left out of the photo.
     context.drawImage(video, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h)
+    const sharpness = measureCanvasSharpness(canvas)
+    const blurry = sharpness !== null && sharpness < SHARPNESS_MIN_SCORE
 
     canvas.toBlob(
       (blob) => {
@@ -680,6 +740,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
         const file = new File([blob], `eye-photo-${stamp}.jpg`, { type: 'image/jpeg' })
         targetBoxRef.current = null
         setCaptured({ file, url })
+        setCaptureBlurry(blurry)
         setStatus('captured')
         setError('')
       },
@@ -691,6 +752,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
   function handleRetake() {
     revokeCapture()
     setCaptured(null)
+    setCaptureBlurry(false)
     setError('')
     setAttempt((value) => value + 1)
   }
@@ -898,6 +960,16 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
         <footer className="camera-dialog__footer">
           {status === 'captured' ? (
             <>
+              {captureBlurry ? (
+                <p className="camera-dialog__warning" role="status">
+                  <AlertIcon />
+                  <span>
+                    {t(
+                      'Photo looks a bit blurry. Hold steady or move the phone slightly back, then retake for a better result.',
+                    )}
+                  </span>
+                </p>
+              ) : null}
               <p className="camera-dialog__hint">
                 {t(
                   'Only your eye area is included in this photo. Happy with it? Use it to start the quality check and AI analysis.',

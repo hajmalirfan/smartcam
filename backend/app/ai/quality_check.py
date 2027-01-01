@@ -2,7 +2,11 @@
 
 Implements the four checks from the project specification:
 
-1. Blur detection        - variance of the Laplacian
+1. Blur detection        - variance of the Laplacian on the detected eye region,
+                           measured on a fixed 256 px copy and normalised for
+                           contrast so dim photos and 12 MP uploads are scored
+                           on the same scale (falls back to the whole frame
+                           when no eye is found)
 2. Brightness checking   - mean luminance within a safe exposure window
 3. Eye detection         - MediaPipe Face Landmarker for whole faces; an
                            OpenCV Haar voting ensemble for single-eye
@@ -470,6 +474,59 @@ def detect_eyes(
 # Full quality check
 # ---------------------------------------------------------------------------
 
+# Sharpness is scored on a fixed-size grayscale copy of the eye region so the
+# result does not depend on the camera resolution. The Laplacian variance is
+# rescaled to a reference 64-level contrast (mean absolute-ish spread) so a
+# dim but in-focus photo is not marked blurry merely because it is dark.
+_SHARPNESS_LONG_SIDE = 256
+_SHARPNESS_CONTRAST_REF = 64.0
+_SHARPNESS_CONTRAST_FLOOR = 8.0  # cap amplification for nearly flat patches
+
+
+def _sharpness_gray(image_bgr: np.ndarray) -> np.ndarray:
+    """Return a grayscale copy of ``image_bgr`` with its long side at 256 px."""
+    gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
+    height, width = gray.shape[:2]
+    scale = float(_SHARPNESS_LONG_SIDE) / float(max(height, width))
+    if abs(scale - 1.0) < 0.02:
+        return gray
+    interpolation = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_CUBIC
+    return cv2.resize(
+        gray,
+        (max(8, int(round(width * scale))), max(8, int(round(height * scale)))),
+        interpolation=interpolation,
+    )
+
+
+def _sharpness_score(region_bgr: np.ndarray) -> float:
+    """Contrast- and resolution-normalised variance of the Laplacian."""
+    gray = _sharpness_gray(region_bgr)
+    lap_variance = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    contrast = max(float(gray.std()), _SHARPNESS_CONTRAST_FLOOR)
+    return lap_variance * (_SHARPNESS_CONTRAST_REF / contrast) ** 2
+
+
+def measure_sharpness(image_bgr: np.ndarray, eyes: list[EyeDetection]) -> float:
+    """Score the sharpest detected eye crop, or the whole frame if no eye."""
+    from app.ai import preprocessing
+
+    if not eyes:
+        return _sharpness_score(image_bgr)
+
+    # Score up to two eyes (the classifier also works on eye crops) and keep
+    # the sharpest one, so one soft eye does not fail a good photo.
+    scores = []
+    for eye in sorted(eyes, key=lambda item: item.width, reverse=True)[:2]:
+        try:
+            crop = preprocessing.crop_eye_region(image_bgr, eye)
+        except Exception:  # pragma: no cover - defensive crop guard
+            continue
+        if crop.size:
+            scores.append(_sharpness_score(crop))
+    if scores:
+        return max(scores)
+    return _sharpness_score(image_bgr)
+
 
 def check_image_quality(
     image_bgr: np.ndarray,
@@ -487,7 +544,7 @@ def check_image_quality(
     height, width = image_bgr.shape[:2]
     gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
 
-    # Work on a <= 640 px copy so the scores do not depend on camera resolution.
+    # Brightness is the mean luminance of a <= 640 px copy (resolution independent).
     work = gray
     if max(height, width) > 640:
         ratio = 640.0 / max(height, width)
@@ -496,11 +553,7 @@ def check_image_quality(
             (max(1, int(width * ratio)), max(1, int(height * ratio))),
             interpolation=cv2.INTER_AREA,
         )
-
-    blur_score = float(cv2.Laplacian(work, cv2.CV_64F).var())
     brightness = float(work.mean())
-    blur_ok = blur_score >= blur_threshold
-    brightness_ok = min_brightness <= brightness <= max_brightness
 
     eyes, method = detect_eyes(
         image_bgr, ear_threshold=ear_threshold, blink_threshold=blink_threshold
@@ -508,10 +561,18 @@ def check_image_quality(
     eye_detected = len(eyes) > 0
     eyes_open = any(eye.open for eye in eyes)
 
+    # Sharpness is measured on the eye region itself (the part the classifier
+    # uses) at a canonical scale, with contrast normalisation.
+    blur_score = measure_sharpness(image_bgr, eyes)
+    blur_ok = blur_score >= blur_threshold
+    brightness_ok = min_brightness <= brightness <= max_brightness
+
     if brightness < min_brightness:
         brightness_message = "The image is too dark. Move to a brighter place and try again."
     elif brightness > max_brightness:
         brightness_message = "The image is overexposed. Avoid direct light or glare and try again."
+    elif brightness < min_brightness + 25:
+        brightness_message = "Lighting is a little dim. A brighter place will give a clearer photo."
     else:
         brightness_message = "Lighting is well balanced."
 

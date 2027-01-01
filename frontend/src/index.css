@@ -4623,6 +4623,29 @@ a {
   color: var(--slate-500);
 }
 
+.camera-dialog__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #f1d08a;
+  border-radius: 12px;
+  background: #fff8e6;
+  color: #7a5200;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.camera-dialog__warning svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
 .camera-dialog__actions {
   display: flex;
   flex-wrap: wrap;
@@ -4698,9 +4721,13 @@ a {
 
   .camera-dialog__actions .btn {
     flex: 1 1 120px;
-    height: 44px;
-    padding: 0 12px;
+    height: auto;
+    min-height: 44px;
+    padding: 8px 12px;
     font-size: 13.5px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
   }
 
   .camera-stage__error-actions .btn {

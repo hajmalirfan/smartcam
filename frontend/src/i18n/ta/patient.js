@@ -305,4 +305,6 @@ export default {
   Cancel: 'ரத்து செய்',
   'Capture Eye Photo': 'கண் புகைப்படத்தை எடு',
   'Switch camera': 'கேமராவை மாற்று',
+  'Photo looks a bit blurry. Hold steady or move the phone slightly back, then retake for a better result.':
+    'புகைப்படம் சற்று மங்கலாக உள்ளது. கேமராவை நிலையாகப் பிடித்து அல்லது மொபைலைச் சற்று பின்னால் வைத்து மீண்டும் எடுக்கவும்.',
 }

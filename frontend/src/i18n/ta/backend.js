@@ -39,6 +39,8 @@ export default {
   'The image is overexposed. Avoid direct light or glare and try again.':
     'படம் அதிக வெளிச்சத்தில் உள்ளது. நேரடி ஒளி அல்லது பிரதிபலிப்பைத் தவிர்த்து மீண்டும் முயற்சிக்கவும்.',
   'Lighting is well balanced.': 'வெளிச்சம் நன்கு சமநிலையில் உள்ளது.',
+  'Lighting is a little dim. A brighter place will give a clearer photo.':
+    'வெளிச்சம் சற்று குறைவாக உள்ளது. பிரகாசமான இடத்தில் தெளிவான படம் கிடைக்கும்.',
   'No eye was detected. Frame one eye clearly inside the guide and try again.':
     'எந்தக் கண்ணும் கண்டறியப்படவில்லை. ஒரு கண்ணை வழிகாட்டிக்குள் தெளிவாக வைத்து மீண்டும் முயற்சிக்கவும்.',
   'Eye detected.': 'கண் கண்டறியப்பட்டது.',
