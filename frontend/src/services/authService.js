@@ -72,7 +72,9 @@ export const authService = {
       })
     }
 
-    tokenStore.save({ accessToken, refreshToken }, remember)
+    // Cache the profile alongside the tokens so a page reload can render the
+    // signed-in UI immediately while /auth/me revalidates in the background.
+    tokenStore.save({ accessToken, refreshToken, user }, remember)
     return { user }
   },
 

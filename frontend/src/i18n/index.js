@@ -1,5 +1,4 @@
-import ta from './ta'
-import { translateBackendText } from './backend'
+import { translateBackendText, setBackendDictionary } from './backend'
 
 /** Language codes supported by the interface. */
 export const SUPPORTED_LANGUAGES = ['en', 'ta']
@@ -7,6 +6,37 @@ export const SUPPORTED_LANGUAGES = ['en', 'ta']
 const LOCALES = {
   en: 'en-US',
   ta: 'ta-IN',
+}
+
+/**
+ * The Tamil dictionary (~100 KB) is code-split and loaded on demand so the
+ * initial bundle for English users stays small. It is fetched the first time
+ * Tamil is selected (or on startup if Tamil was saved as the preference).
+ */
+let ta = {}
+let tamilLoaded = false
+let tamilLoading = null
+
+export function isTamilLoaded() {
+  return tamilLoaded
+}
+
+export function ensureTamilLoaded() {
+  if (tamilLoaded) return Promise.resolve(ta)
+  if (!tamilLoading) {
+    tamilLoading = import('./ta')
+      .then((module) => {
+        ta = module.default || {}
+        setBackendDictionary(ta, module.BACKEND_PATTERNS || [])
+        tamilLoaded = true
+        return ta
+      })
+      .catch((error) => {
+        tamilLoading = null
+        throw error
+      })
+  }
+  return tamilLoading
 }
 
 /** Module-level mirror of the React language state for non-hook helpers. */

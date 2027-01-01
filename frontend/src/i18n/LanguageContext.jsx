@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import {
+  ensureTamilLoaded,
   getLocale,
+  isTamilLoaded,
   normalizeLanguage,
   setActiveLanguage,
   translateBackendText,
@@ -25,6 +27,8 @@ function readInitialLanguage() {
  */
 export function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState(readInitialLanguage)
+  // Re-render once the lazily loaded Tamil dictionary is ready.
+  const [dictionaryVersion, setDictionaryVersion] = useState(0)
 
   // Keep non-hook helpers (date formatting, API error messages) in sync during render.
   setActiveLanguage(language)
@@ -39,6 +43,21 @@ export function LanguageProvider({ children }) {
     }
   }, [language])
 
+  useEffect(() => {
+    if (language !== 'ta' || isTamilLoaded()) return undefined
+    let cancelled = false
+    ensureTamilLoaded()
+      .then(() => {
+        if (!cancelled) setDictionaryVersion((version) => version + 1)
+      })
+      .catch(() => {
+        // On failure the UI simply keeps English strings.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [language])
+
   const setLanguage = useCallback((next) => {
     setLanguageState(normalizeLanguage(next))
   }, [])
@@ -47,8 +66,17 @@ export function LanguageProvider({ children }) {
     setLanguageState((previous) => (normalizeLanguage(previous) === 'ta' ? 'en' : 'ta'))
   }, [])
 
-  const t = useCallback((text, params) => translateText(language, text, params), [language])
-  const bt = useCallback((text) => translateBackendText(text, language), [language])
+  const t = useCallback(
+    (text, params) => translateText(language, text, params),
+    // dictionaryVersion forces a new callback after the Tamil chunk loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [language, dictionaryVersion],
+  )
+  const bt = useCallback(
+    (text) => translateBackendText(text, language),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [language, dictionaryVersion],
+  )
 
   const value = useMemo(
     () => ({

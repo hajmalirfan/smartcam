@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertIcon,
@@ -16,7 +16,8 @@ import {
   isPdfFile,
   validateImageFile,
 } from '../../utils/imageUpload'
-import CameraCapture from './CameraCapture'
+// Camera + MediaPipe eye guide code is only downloaded when the camera is opened.
+const CameraCapture = lazy(() => import('./CameraCapture'))
 import ImagePreview from './ImagePreview'
 
 const ANALYSIS_STEPS = [
@@ -357,12 +358,14 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
       )}
 
       {cameraOpen ? (
-        <CameraCapture
-          open
-          onClose={() => setCameraOpen(false)}
-          onCapture={handleCameraCapture}
-          onSwitchToUpload={openFilePicker}
-        />
+        <Suspense fallback={null}>
+          <CameraCapture
+            open
+            onClose={() => setCameraOpen(false)}
+            onCapture={handleCameraCapture}
+            onSwitchToUpload={openFilePicker}
+          />
+        </Suspense>
       ) : null}
     </div>
   )

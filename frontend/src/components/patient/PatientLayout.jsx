@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import Brand, { LogoMark } from '../common/Brand'
 import {
@@ -13,7 +13,8 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { useI18n } from '../../i18n/LanguageContext'
 import LanguageSwitcher from '../common/LanguageSwitcher'
-import AIChat from '../common/AIChat'
+// The chat panel (and its large prompt/assistant code) loads on first open.
+const AIChat = lazy(() => import('../common/AIChat'))
 
 const NAV_ITEMS = [
   { to: '/patient', label: 'Dashboard', icon: HomeIcon, end: true },
@@ -188,7 +189,9 @@ export default function PatientLayout() {
       ) : null}
 
       {!isAssistantPage && chatOpen ? (
-        <AIChat variant="panel" onClose={() => setChatOpen(false)} />
+        <Suspense fallback={null}>
+          <AIChat variant="panel" onClose={() => setChatOpen(false)} />
+        </Suspense>
       ) : null}
     </div>
   )

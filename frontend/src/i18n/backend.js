@@ -1,4 +1,12 @@
-import backend, { BACKEND_PATTERNS } from './ta/backend'
+// Dictionaries are populated at runtime by ensureTamilLoaded() in ./index.js so
+// the Tamil translations can be code-split into their own chunk.
+let backend = {}
+let backendPatterns = []
+
+export function setBackendDictionary(dictionary, patterns) {
+  backend = dictionary || {}
+  backendPatterns = patterns || []
+}
 
 const normalize = (value) => (value === 'ta' ? 'ta' : 'en')
 
@@ -16,7 +24,7 @@ export function translateBackendText(text, language) {
 
   if (typeof backend[source] === 'string') return backend[source]
 
-  for (const { pattern, template } of BACKEND_PATTERNS) {
+  for (const { pattern, template } of backendPatterns) {
     const match = source.match(pattern)
     if (match) return template(match)
   }

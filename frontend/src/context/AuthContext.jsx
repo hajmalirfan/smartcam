@@ -1,27 +1,42 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { tokenStore } from '../services/api'
 import { authService } from '../services/authService'
 
 const AuthContext = createContext(null)
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [initializing, setInitializing] = useState(true)
+function readCachedUser() {
+  const user = tokenStore.read()?.user
+  return user && typeof user === 'object' && user.role ? user : null
+}
 
-  // Restore the session on first load by asking the backend who the token belongs to.
+export function AuthProvider({ children }) {
+  // Optimistically start from the cached profile (if tokens exist) to avoid
+  // blocking the first paint on a round-trip to /auth/me.
+  const [user, setUser] = useState(readCachedUser)
+  const [initializing, setInitializing] = useState(() => {
+    return Boolean(readCachedUser()) ? false : authService.hasStoredSession()
+  })
+
+  // Revalidate the session on first load by asking the backend who the token belongs to.
   useEffect(() => {
     let cancelled = false
 
     async function restoreSession() {
       if (!authService.hasStoredSession()) {
-        setInitializing(false)
+        if (!cancelled) {
+          setUser(null)
+          setInitializing(false)
+        }
         return
       }
 
       try {
         const currentUser = await authService.getCurrentUser()
+        tokenStore.update({ user: currentUser })
         if (!cancelled) setUser(currentUser)
       } catch {
         authService.clearSession()
+        if (!cancelled) setUser(null)
       } finally {
         if (!cancelled) setInitializing(false)
       }

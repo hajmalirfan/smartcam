@@ -2,7 +2,9 @@ import common from './common'
 import patient from './patient'
 import admin from './admin'
 import chat from './chat'
-import backend from './backend'
+import backend, { BACKEND_PATTERNS } from './backend'
+
+export { BACKEND_PATTERNS }
 
 /**
  * Tamil dictionary keyed by the English source string. Keeping the English

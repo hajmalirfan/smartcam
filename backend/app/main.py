@@ -4,6 +4,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
@@ -49,6 +50,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Compress JSON reports and list responses for faster transfers.
+app.add_middleware(GZipMiddleware, minimum_size=800)
 
 # Reject oversized request bodies before FastAPI buffers them. Uploads are
 # capped at 10 MB in image_service; allow a little multipart overhead.

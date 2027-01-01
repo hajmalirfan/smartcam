@@ -22,10 +22,13 @@ export function EyeMark() {
 export function LogoMark({ className = '', alt = '' }) {
   return (
     <img
-      src="/logo-mark.png"
+      src="/logo-mark.webp"
       alt={alt}
       aria-hidden={alt ? undefined : 'true'}
       draggable="false"
+      width="256"
+      height="256"
+      decoding="async"
       className={`logo-mark${className ? ` ${className}` : ''}`}
     />
   )
@@ -40,10 +43,14 @@ export default function Brand({ className = '' }) {
   return (
     <div className={`brand${className ? ` ${className}` : ''}`}>
       <img
-        src="/logo-full.png"
+        src="/logo-full.webp"
         alt={t('SmartEye — AI-Powered Eye Screening')}
         className="brand-logo"
         draggable="false"
+        width="720"
+        height="482"
+        fetchpriority="high"
+        decoding="async"
       />
     </div>
   )

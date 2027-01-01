@@ -11,13 +11,35 @@
       name="description"
       content="SmartEye — AI-powered eye screening. Sign in to upload eye photographs, review screening results and manage your eye health."
     />
-    <title>Sign In · SmartEye</title>
+    <title>SmartEye — AI-Powered Eye Screening</title>
+
+    <!-- Warm up the API connection while the app bundle downloads. -->
+    <link rel="preconnect" href="https://smarteye-backend-36bj.onrender.com" crossorigin />
+    <link rel="dns-prefetch" href="https://smarteye-backend-36bj.onrender.com" />
+
+    <!-- The login brand artwork is the largest contentful paint on first visit. -->
+    <link rel="preload" as="image" href="/logo-full.webp" type="image/webp" fetchpriority="high" />
+
+    <!-- Web font stylesheet loaded without blocking first paint. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
     />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      />
+    </noscript>
   </head>
   <body>
     <div id="root"></div>
