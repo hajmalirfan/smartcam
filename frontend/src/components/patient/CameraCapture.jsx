@@ -6,6 +6,7 @@ import {
   CheckCircleIcon,
   CloseIcon,
   EyeIcon,
+  FlashIcon,
   RefreshIcon,
   SwitchCameraIcon,
   UploadIcon,
@@ -69,6 +70,26 @@ function isMobileCameraDevice() {
   const mobileUa = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua)
   const touchMac = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
   return mobileUa || touchMac
+}
+
+/** True when the browser reports that this camera track can drive its LED torch. */
+function torchSupported(capabilities) {
+  const torch = capabilities?.torch
+  return torch === true || (Array.isArray(torch) && torch.includes(true))
+}
+
+/** Best-effort check that the active track is a rear (environment) camera. */
+function isRearCamera(track, settings, videoInputs, requestedDeviceId, fallbackFacing) {
+  const facing = settings?.facingMode || track?.getSettings?.()?.facingMode
+  if (facing) return facing === 'environment'
+  const deviceId = settings?.deviceId || requestedDeviceId
+  const device = videoInputs.find((item) => item.deviceId === deviceId)
+  const label = device?.label || track?.label || ''
+  if (label) {
+    if (/front|user|facetime/i.test(label)) return false
+    if (/back|rear|environment/i.test(label)) return true
+  }
+  return fallbackFacing === 'environment'
 }
 
 // The detector is shared between camera sessions and only loaded once.
@@ -318,6 +339,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
   const [error, setError] = useState('')
   const [captured, setCaptured] = useState(null) // { file, url }
   const [captureBlurry, setCaptureBlurry] = useState(false)
+  const [torchOn, setTorchOn] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [detectorState, setDetectorState] = useState('loading') // 'loading' | 'ready' | 'unavailable'
   const [guide, setGuide] = useState(MAX_STORED_GUIDE)
@@ -381,6 +403,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
 
     setCaptured(null)
     setCaptureBlurry(false)
+    setTorchOn(false)
     setError('')
     setStatus('starting')
     targetBoxRef.current = null
@@ -432,11 +455,31 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
 
         streamRef.current = stream
 
-        // Ask the camera for continuous autofocus where the device supports it,
-        // so the eye stays sharp while it is held close to the lens.
+        const activeTrack = stream.getVideoTracks()[0]
+        const activeSettings = activeTrack?.getSettings?.() || {}
+
+        // Enumerate video inputs once permission is granted so labels are
+        // available (needed to know the lens direction for the torch).
+        let videoInputs = []
         try {
-          const track = stream.getVideoTracks()[0]
-          const capabilities = track?.getCapabilities?.() || {}
+          const devices = await navigator.mediaDevices.enumerateDevices()
+          videoInputs = devices.filter((device) => device.kind === 'videoinput')
+        } catch {
+          // Device enumeration is optional — the facing-mode toggle still works.
+        }
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop())
+          return
+        }
+        setActiveDeviceId(activeSettings.deviceId || requestedDeviceId || '')
+        setVideoDevices(videoInputs)
+
+        // Ask the camera for continuous autofocus/exposure where supported, and
+        // on phones automatically switch on the rear-camera torch so dim rooms
+        // still give well-lit, sharper eye photos.
+        let torchEnabled = false
+        try {
+          const capabilities = activeTrack?.getCapabilities?.() || {}
           const advanced = []
           if (Array.isArray(capabilities.focusMode) && capabilities.focusMode.includes('continuous')) {
             advanced.push({ focusMode: 'continuous' })
@@ -447,26 +490,35 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
           ) {
             advanced.push({ exposureMode: 'continuous' })
           }
+          const rear = isRearCamera(
+            activeTrack,
+            activeSettings,
+            videoInputs,
+            requestedDeviceId,
+            facingMode,
+          )
+          const wantsTorch = isMobile && rear && torchSupported(capabilities)
+          if (wantsTorch) advanced.push({ torch: true })
           if (advanced.length) {
-            await track.applyConstraints({ advanced })
+            try {
+              await activeTrack.applyConstraints({ advanced })
+              torchEnabled = wantsTorch
+            } catch {
+              // Some devices advertise a mode they reject; retry with torch only.
+              if (wantsTorch) {
+                try {
+                  await activeTrack.applyConstraints({ advanced: [{ torch: true }] })
+                  torchEnabled = true
+                } catch {
+                  torchEnabled = false
+                }
+              }
+            }
           }
         } catch {
           // Optional camera tuning — not every browser/device supports it.
         }
-
-        const activeTrack = stream.getVideoTracks()[0]
-        const activeSettings = activeTrack?.getSettings?.() || {}
-        if (!cancelled) {
-          setActiveDeviceId(activeSettings.deviceId || requestedDeviceId || '')
-        }
-        try {
-          const devices = await navigator.mediaDevices.enumerateDevices()
-          if (!cancelled) {
-            setVideoDevices(devices.filter((device) => device.kind === 'videoinput'))
-          }
-        } catch {
-          // Device enumeration is optional — the facing-mode toggle still works.
-        }
+        if (!cancelled) setTorchOn(torchEnabled)
 
         const video = videoRef.current
         if (video) {
@@ -842,6 +894,13 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
                     <i aria-hidden="true" />
                     {t('Camera live')}
                   </span>
+
+                  {torchOn ? (
+                    <span className="camera-stage__badge camera-stage__badge--flash" role="status">
+                      <FlashIcon />
+                      {t('Flash on')}
+                    </span>
+                  ) : null}
 
                   {showSwitchCamera ? (
                     <button

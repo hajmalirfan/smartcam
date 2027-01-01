@@ -226,3 +226,11 @@ export function SwitchCameraIcon() {
     </Icon>
   )
 }
+
+export function FlashIcon() {
+  return (
+    <Icon>
+      <path d="M13.5 2.25 4.5 13.5h5.25l-1.25 8.25 9-11.25h-5.25l1.25-8.25Z" />
+    </Icon>
+  )
+}

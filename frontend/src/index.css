@@ -4398,6 +4398,18 @@ a {
   background: rgba(12, 122, 85, 0.85);
 }
 
+.camera-stage__badge--flash {
+  top: 48px;
+  gap: 5px;
+  background: rgba(245, 181, 30, 0.94);
+  color: #1f1500;
+}
+
+.camera-stage__badge--flash svg {
+  width: 12px;
+  height: 12px;
+}
+
 /* Flip-camera button shown on the live preview (top-right of the stage). */
 .camera-switch {
   position: absolute;
