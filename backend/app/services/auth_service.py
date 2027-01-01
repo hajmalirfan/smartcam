@@ -76,6 +76,15 @@ class LoginRateLimiter:
             queue = self._attempts[key]
             self._prune(queue, now)
             queue.append(now)
+            # Keep memory bounded if an attacker rotates IPs/emails.
+            if len(self._attempts) > 10_000:
+                stale = [
+                    existing_key
+                    for existing_key, existing_queue in self._attempts.items()
+                    if not existing_queue or existing_queue[-1] <= now - self.window_seconds
+                ]
+                for existing_key in stale:
+                    self._attempts.pop(existing_key, None)
 
     def reset(self, key: str) -> None:
         with self._lock:
@@ -86,6 +95,8 @@ login_limiter = LoginRateLimiter(
     max_attempts=settings.login_max_attempts,
     window_seconds=settings.login_attempt_window_seconds,
 )
+# Limits mass account creation from a single IP (successful registrations only).
+register_limiter = LoginRateLimiter(max_attempts=10, window_seconds=3600)
 
 
 def _add_audit(db: Session, user_id: int | None, action: str, client_ip: str | None) -> None:
@@ -121,6 +132,16 @@ def register_user(db: Session, payload: RegisterRequest, client_ip: str | None =
     email = normalize_email(payload.email)
     full_name = normalize_full_name(payload.full_name)
 
+    register_key = f"register|{client_ip or 'unknown'}"
+    retry_after = register_limiter.retry_after(register_key)
+    if retry_after > 0:
+        raise api_error(
+            429,
+            "TOO_MANY_ATTEMPTS",
+            "Too many accounts were created from this network. Please try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     validate_full_name(full_name)
     validate_password_strength(payload.password)
 
@@ -147,6 +168,7 @@ def register_user(db: Session, payload: RegisterRequest, client_ip: str | None =
         raise api_error(409, "EMAIL_ALREADY_REGISTERED", EMAIL_TAKEN_MESSAGE) from exc
 
     db.refresh(user)
+    register_limiter.record_failure(register_key)
     return user
 
 

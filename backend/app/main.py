@@ -50,6 +50,58 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Reject oversized request bodies before FastAPI buffers them. Uploads are
+# capped at 10 MB in image_service; allow a little multipart overhead.
+MAX_REQUEST_BODY_BYTES = 12 * 1024 * 1024
+
+
+@app.middleware("http")
+async def enforce_body_size_limit(request: Request, call_next):
+    if request.method in {"POST", "PUT", "PATCH"}:
+        raw_length = request.headers.get("content-length")
+        if raw_length is not None:
+            try:
+                length = int(raw_length)
+            except ValueError:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "detail": {
+                            "code": "INVALID_CONTENT_LENGTH",
+                            "message": "Invalid Content-Length header.",
+                        }
+                    },
+                )
+            if length > MAX_REQUEST_BODY_BYTES:
+                return JSONResponse(
+                    status_code=413,
+                    content={
+                        "detail": {
+                            "code": "FILE_TOO_LARGE",
+                            "message": "File is too large. Maximum size is 10 MB.",
+                        }
+                    },
+                )
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    headers = response.headers
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    headers.setdefault("X-Frame-Options", "DENY")
+    headers.setdefault("Referrer-Policy", "no-referrer")
+    headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    content_type = headers.get("content-type", "")
+    if content_type.startswith("application/json"):
+        headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    if request.url.scheme == "https" or forwarded_proto == "https":
+        headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
 app.include_router(api_router, prefix=settings.api_v1_prefix)
 
 

@@ -1,11 +1,18 @@
 from functools import lru_cache
+import logging
 from pathlib import Path
+import secrets
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # .../smart-eye-screening/backend
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+DEFAULT_JWT_SECRET = "change-me-smarteye-jwt-secret"
+ALLOWED_JWT_ALGORITHMS = ("HS256", "HS384", "HS512")
+
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -34,7 +41,7 @@ class Settings(BaseSettings):
     upload_dir: str = str(BACKEND_DIR / "uploads")
 
     # JWT configuration — override JWT_SECRET_KEY in backend/.env.
-    jwt_secret_key: str = "change-me-smarteye-jwt-secret"
+    jwt_secret_key: str = DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
@@ -88,9 +95,39 @@ class Settings(BaseSettings):
                 return "postgresql+psycopg2://" + url[len(prefix):]
         return url
 
+    @model_validator(mode="after")
+    def _validate_security_settings(self) -> "Settings":
+        if self.jwt_algorithm not in ALLOWED_JWT_ALGORITHMS:
+            raise ValueError(
+                f"JWT_ALGORITHM must be one of {', '.join(ALLOWED_JWT_ALGORITHMS)}."
+            )
+
+        secret = (self.jwt_secret_key or "").strip()
+        is_production = self.environment.lower() in {"production", "prod"}
+        if is_production and (secret == DEFAULT_JWT_SECRET or len(secret) < 32):
+            raise ValueError(
+                "JWT_SECRET_KEY must be set to a random value of at least 32 characters "
+                "when ENVIRONMENT=production."
+            )
+        if secret == DEFAULT_JWT_SECRET or not secret:
+            # Never sign tokens with a publicly known default value. Outside
+            # production use an ephemeral random secret so local development
+            # still works; sessions reset when the server restarts.
+            self.jwt_secret_key = secrets.token_urlsafe(48)
+            logger.warning(
+                "JWT_SECRET_KEY is not configured; using an ephemeral random secret. "
+                "Set JWT_SECRET_KEY in backend/.env to keep sessions valid across restarts."
+            )
+        return self
+
     @property
     def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        origins = []
+        for raw in self.cors_origins.split(","):
+            origin = raw.strip().rstrip("/")
+            if origin:
+                origins.append(origin)
+        return origins
 
 
 @lru_cache
