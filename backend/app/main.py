@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 
 from app import models  # noqa: F401  (registers SQLAlchemy models on Base.metadata)
 from app.api.v1.router import api_router
@@ -11,13 +13,25 @@ from app.core.config import get_settings
 from app.database.base import Base
 from app.database.connection import engine
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     # Local development convenience: create the tables if they do not exist yet.
-    Base.metadata.create_all(bind=engine)
+    try:
+        Base.metadata.create_all(bind=engine)
+    except OperationalError as exc:
+        if "127.0.0.1" in settings.database_url or "localhost" in settings.database_url:
+            logger.error(
+                "Cannot reach the database at the default local address. "
+                "Set the DATABASE_URL environment variable to your PostgreSQL "
+                "(e.g. Neon) connection string and restart the service."
+            )
+        else:
+            logger.error("Cannot connect to the database configured in DATABASE_URL: %s", exc)
+        raise
     yield
 
 

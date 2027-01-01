@@ -25,8 +25,10 @@ services:
         value: 3.12.7
       - key: ENVIRONMENT
         value: production
-      # PostgreSQL URL. Paste your Neon URL and change postgresql:// to
-      # postgresql+psycopg2://, keeping ?sslmode=require.
+      # PostgreSQL URL (REQUIRED). Paste your Neon URL including
+      # ?sslmode=require; postgresql:// is converted to the psycopg2 driver
+      # automatically. Without this the app falls back to localhost:5432 and
+      # fails to start on Render.
       - key: DATABASE_URL
         sync: false
       # Generated once by Render and kept secret.

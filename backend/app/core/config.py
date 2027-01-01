@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # .../smart-eye-screening/backend
@@ -71,6 +72,21 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-4-hydrogen"
     gemini_api_url: str = "https://generativelanguage.googleapis.com/v1beta/interactions"
     gemini_timeout_seconds: int = 180
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        """Accept the URL formats copied from Neon/Render/Heroku dashboards.
+
+        - strips surrounding whitespace and accidental quotes
+        - maps postgres:// and postgresql:// to the psycopg2 SQLAlchemy driver
+          (explicit postgresql+psycopg2:// URLs are left unchanged)
+        """
+        url = (value or "").strip().strip('"').strip("'")
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg2://" + url[len(prefix):]
+        return url
 
     @property
     def cors_origin_list(self) -> list[str]:
