@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { useI18n } from '../../i18n/LanguageContext'
 import Loader from './Loader'
 
 /**
@@ -10,10 +11,11 @@ import Loader from './Loader'
  */
 export default function ProtectedRoute({ allowedRoles }) {
   const { user, initializing } = useAuth()
+  const { t } = useI18n()
   const location = useLocation()
 
   if (initializing) {
-    return <Loader fullPage label="Checking your session..." />
+    return <Loader fullPage label={t('Checking your session...')} />
   }
 
   if (!user) {

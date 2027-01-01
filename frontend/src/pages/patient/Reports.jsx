@@ -2,15 +2,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Loader from '../../components/common/Loader'
 import { AlertIcon, DocumentIcon } from '../../components/common/icons'
+import { useI18n } from '../../i18n/LanguageContext'
 import { reportService } from '../../services/reportService'
 import { screeningService } from '../../services/screeningService'
 import { asPdfBlob, saveBlob } from '../../utils/download'
 
-function formatDate(value) {
+function formatDate(value, locale) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+  return date.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
 function riskBadge(riskLevel) {
@@ -23,6 +24,7 @@ function riskBadge(riskLevel) {
 }
 
 export default function Reports() {
+  const { t, locale } = useI18n()
   const [reports, setReports] = useState([])
   const [status, setStatus] = useState('loading') // 'loading' | 'ready' | 'error'
   const [error, setError] = useState('')
@@ -65,30 +67,31 @@ export default function Reports() {
     }
   }
 
+  const countLabel =
+    reports.length === 1
+      ? t('{count} report', { count: reports.length })
+      : t('{count} reports', { count: reports.length })
+
   return (
     <div className="patient-page">
       <div className="page-heading">
         <div>
-          <h2>Screening Reports</h2>
-          <p>Review your AI eye screening results, history and recommendations.</p>
+          <h2>{t('Screening Reports')}</h2>
+          <p>{t('Review your AI eye screening results, history and recommendations.')}</p>
         </div>
-        {status === 'ready' ? (
-          <span className="count-pill">
-            {reports.length} {reports.length === 1 ? 'report' : 'reports'}
-          </span>
-        ) : null}
+        {status === 'ready' ? <span className="count-pill">{countLabel}</span> : null}
       </div>
 
       {downloadError ? (
         <div className="form-alert form-alert--error report-download-alert" role="alert">
           <AlertIcon />
-          <span>{downloadError}</span>
+          <span>{t(downloadError)}</span>
         </div>
       ) : null}
 
       {status === 'loading' ? (
         <section className="panel-card" aria-busy="true">
-          <Loader label="Loading your reports..." />
+          <Loader label={t('Loading your reports...')} />
         </section>
       ) : null}
 
@@ -98,11 +101,11 @@ export default function Reports() {
             <span className="empty-state__icon empty-state__icon--lg empty-state__icon--danger">
               <AlertIcon />
             </span>
-            <h3>Could not load reports</h3>
-            <p>{error}</p>
+            <h3>{t('Could not load reports')}</h3>
+            <p>{t(error)}</p>
             <div className="empty-state__actions">
               <button type="button" className="btn btn--primary" onClick={() => loadReports()}>
-                Try Again
+                {t('Try Again')}
               </button>
             </div>
           </div>
@@ -115,14 +118,15 @@ export default function Reports() {
             <span className="empty-state__icon empty-state__icon--lg">
               <DocumentIcon />
             </span>
-            <h3 id="reports-empty-heading">No reports yet</h3>
+            <h3 id="reports-empty-heading">{t('No reports yet')}</h3>
             <p>
-              You haven&apos;t completed any eye screenings yet. When you do, your reports will be
-              saved here.
+              {t(
+                "You haven't completed any eye screenings yet. When you do, your reports will be saved here.",
+              )}
             </p>
             <div className="empty-state__actions">
               <Link to="/patient" className="btn btn--ghost">
-                Back to Dashboard
+                {t('Back to Dashboard')}
               </Link>
             </div>
           </div>
@@ -130,30 +134,32 @@ export default function Reports() {
       ) : null}
 
       {status === 'ready' && reports.length > 0 ? (
-        <section className="report-list" aria-label="Your reports">
+        <section className="report-list" aria-label={t('Your reports')}>
           {reports.map((report) => {
             const badge = report.riskLevel ? riskBadge(report.riskLevel) : null
-            const date = formatDate(report.createdAt)
+            const date = formatDate(report.createdAt, locale)
             return (
               <article key={report.id} className="panel-card report-item">
                 <div className="report-item__head">
                   <div>
-                    <h3>{report.title}</h3>
+                    <h3>{t(report.title)}</h3>
                     {date ? <p className="report-item__date">{date}</p> : null}
                   </div>
-                  {badge ? <span className={`badge ${badge.className}`}>{badge.label}</span> : null}
+                  {badge ? (
+                    <span className={`badge ${badge.className}`}>{t(badge.label)}</span>
+                  ) : null}
                 </div>
-                {report.summary ? <p className="report-item__text">{report.summary}</p> : null}
+                {report.summary ? <p className="report-item__text">{t(report.summary)}</p> : null}
                 {report.recommendation ? (
                   <div className="report-item__rec">
-                    <strong>Recommendation</strong>
-                    <p>{report.recommendation}</p>
+                    <strong>{t('Recommendation')}</strong>
+                    <p>{t(report.recommendation)}</p>
                   </div>
                 ) : null}
                 {report.screeningId ? (
                   <div className="report-item__actions">
                     <Link to={`/patient/screening/${report.screeningId}`} className="btn btn--ghost">
-                      View Result
+                      {t('View Result')}
                     </Link>
                     <button
                       type="button"
@@ -167,7 +173,7 @@ export default function Reports() {
                       ) : (
                         <DocumentIcon />
                       )}
-                      {downloadingId === report.id ? 'Preparing PDF...' : 'Download PDF'}
+                      {downloadingId === report.id ? t('Preparing PDF...') : t('Download PDF')}
                     </button>
                   </div>
                 ) : null}

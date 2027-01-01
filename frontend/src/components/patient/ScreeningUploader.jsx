@@ -10,6 +10,7 @@ import {
   UploadIcon,
 } from '../common/icons'
 import { screeningService } from '../../services/screeningService'
+import { useI18n } from '../../i18n/LanguageContext'
 import {
   UPLOAD_ACCEPT_ATTR,
   isPdfFile,
@@ -36,6 +37,7 @@ const STEP_DELAYS_MS = [250, 900, 1700]
  */
 export default function ScreeningUploader({ autoAction = null, onAutoActionHandled }) {
   const navigate = useNavigate()
+  const { t } = useI18n()
   const [selected, setSelected] = useState(null) // { file, source, previewUrl }
   const [error, setError] = useState('')
   const [analyseState, setAnalyseState] = useState('idle') // 'idle' | 'analysing'
@@ -204,8 +206,8 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
             <CameraIcon />
           </span>
           <span className="screen-action__body">
-            <strong>Open Camera</strong>
-            <span>Eye-focused capture with a live guide</span>
+            <strong>{t('Open Camera')}</strong>
+            <span>{t('Eye-focused capture with a live guide')}</span>
           </span>
           <span className="screen-action__arrow" aria-hidden="true">
             <ChevronRightIcon />
@@ -225,8 +227,8 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
             <UploadIcon />
           </span>
           <span className="screen-action__body">
-            <strong>Upload Image</strong>
-            <span>Choose a JPG, PNG or PDF file</span>
+            <strong>{t('Upload Image')}</strong>
+            <span>{t('Choose a JPG, PNG or PDF file')}</span>
           </span>
           <span className="screen-action__arrow" aria-hidden="true">
             <ChevronRightIcon />
@@ -239,7 +241,7 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
           className="sr-only"
           accept={UPLOAD_ACCEPT_ATTR}
           onChange={handleFileChange}
-          aria-label="Upload an eye image (JPG, PNG or PDF)"
+          aria-label={t('Upload an eye image (JPG, PNG or PDF)')}
           tabIndex={-1}
         />
       </div>
@@ -247,24 +249,24 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
       {error ? (
         <div className="form-alert form-alert--error" role="alert">
           <AlertIcon />
-          <span>{error}</span>
+          <span>{t(error)}</span>
         </div>
       ) : null}
 
       {selected ? (
-        <section className="upload-panel panel-card" aria-label="Selected image">
+        <section className="upload-panel panel-card" aria-label={t('Selected image')}>
           <div className="upload-panel__header">
             <h3>
               {analysing
                 ? selected.source === 'camera'
-                  ? 'Analysing your eye photo...'
-                  : 'Analysing your image...'
+                  ? t('Analysing your eye photo...')
+                  : t('Analysing your image...')
                 : selected.source === 'camera'
-                  ? 'Eye photo ready'
-                  : 'Ready for screening'}
+                  ? t('Eye photo ready')
+                  : t('Ready for screening')}
             </h3>
             <span className="badge badge--blue">
-              {selected.source === 'camera' ? 'Camera photo' : 'File upload'}
+              {selected.source === 'camera' ? t('Camera photo') : t('File upload')}
             </span>
           </div>
 
@@ -274,7 +276,7 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
             source={selected.source}
           />
 
-          <ol className="analysis-steps" aria-label="Screening steps">
+          <ol className="analysis-steps" aria-label={t('Screening steps')}>
             {ANALYSIS_STEPS.map((step, index) => {
               const state = analysing
                 ? index < activeStep
@@ -293,7 +295,7 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
                   <span className="analysis-steps__num" aria-hidden="true">
                     {state === 'done' ? <CheckIcon /> : index + 1}
                   </span>
-                  <span>{step}</span>
+                  <span>{t(step)}</span>
                   {state === 'active' ? (
                     <span className="analysis-steps__spinner" aria-hidden="true" />
                   ) : null}
@@ -309,7 +311,7 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
               onClick={resetAll}
               disabled={analysing}
             >
-              Remove
+              {t('Remove')}
             </button>
             <button
               type="button"
@@ -321,12 +323,14 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
               {analysing ? (
                 <>
                   <span className="spinner" aria-hidden="true" />
-                  <span>Analysing...</span>
+                  <span>{t('Analysing...')}</span>
                 </>
               ) : (
                 <>
                   <EyeIcon />
-                  <span>{selected.source === 'camera' ? 'Analyse Photo' : 'Analyse Image'}</span>
+                  <span>
+                    {selected.source === 'camera' ? t('Analyse Photo') : t('Analyse Image')}
+                  </span>
                 </>
               )}
             </button>
@@ -334,18 +338,20 @@ export default function ScreeningUploader({ autoAction = null, onAutoActionHandl
 
           <p className="upload-panel__privacy">
             <LockIcon />
-            Your image is stored privately in your account. Screening results are a guide, not a
-            medical diagnosis.
+            {t(
+              'Your image is stored privately in your account. Screening results are a guide, not a medical diagnosis.',
+            )}
           </p>
         </section>
       ) : (
         <div className="screening-empty">
           <p>
-            Choose <strong>Open Camera</strong> to capture just your eye, or <strong>Upload Image</strong>{' '}
-            to use an existing close-up (JPG, PNG or PDF, up to 10 MB).
+            {t('Choose')} <strong>{t('Open Camera')}</strong> {t('to capture just your eye, or')}{' '}
+            <strong>{t('Upload Image')}</strong>{' '}
+            {t('to use an existing close-up (JPG, PNG or PDF, up to 10 MB).')}
           </p>
           <Link to="/patient/reports" className="screening-empty__link">
-            View past reports
+            {t('View past reports')}
           </Link>
         </div>
       )}

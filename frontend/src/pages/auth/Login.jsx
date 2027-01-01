@@ -14,6 +14,8 @@ import {
   ShieldIcon,
 } from '../../components/common/icons'
 import { useAuth } from '../../context/AuthContext'
+import { useI18n } from '../../i18n/LanguageContext'
+import LanguageSwitcher from '../../components/common/LanguageSwitcher'
 import { ApiError } from '../../services/api'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -43,7 +45,7 @@ function destinationForRole(role) {
   return null
 }
 
-function describeLoginError(error) {
+function describeAuthError(error) {
   if (!(error instanceof ApiError)) return MESSAGES.generic
 
   const code = String(error.code || '').toUpperCase()
@@ -64,6 +66,7 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, initializing, login } = useAuth()
+  const { t } = useI18n()
 
   // When arriving from the registration page the email is pre-filled and a
   // confirmation notice is shown so the user can sign in immediately.
@@ -143,7 +146,7 @@ export default function Login() {
     setStatus('submitting')
 
     try {
-      const authenticatedUser = await login({
+      const { user: authenticatedUser } = await login({
         email: email.trim(),
         password,
         remember,
@@ -163,26 +166,29 @@ export default function Login() {
       }, 700)
     } catch (error) {
       setStatus('idle')
-      setFormError(describeLoginError(error))
+      setFormError(describeAuthError(error))
     }
   }
 
   return (
     <main className="auth-shell">
       <AuthBackdrop />
+      <div className="auth-lang">
+        <LanguageSwitcher />
+      </div>
 
       <section className="login-card" aria-labelledby="login-heading">
         <Brand />
 
         <div className="login-intro">
-          <h1 id="login-heading">Welcome Back</h1>
-          <p>Sign in to access your eye screening dashboard.</p>
+          <h1 id="login-heading">{t('Welcome Back')}</h1>
+          <p>{t('Sign in to access your eye screening dashboard.')}</p>
         </div>
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
           <div className={`field${fieldErrors.email ? ' field--error' : ''}`}>
             <label className="field-label" htmlFor="email">
-              Email Address
+              {t('Email Address')}
             </label>
             <div className="field-control">
               <span className="field-icon">
@@ -194,7 +200,7 @@ export default function Login() {
                 name="email"
                 type="email"
                 className="field-input"
-                placeholder="Enter your email address"
+                placeholder={t('Enter your email address')}
                 autoComplete="email"
                 inputMode="email"
                 autoCapitalize="none"
@@ -209,14 +215,14 @@ export default function Login() {
             </div>
             {fieldErrors.email ? (
               <p className="field-error" id="email-error">
-                {fieldErrors.email}
+                {t(fieldErrors.email)}
               </p>
             ) : null}
           </div>
 
           <div className={`field field--password${fieldErrors.password ? ' field--error' : ''}`}>
             <label className="field-label" htmlFor="password">
-              Password
+              {t('Password')}
             </label>
             <div className="field-control">
               <span className="field-icon">
@@ -228,7 +234,7 @@ export default function Login() {
                 name="password"
                 type={showPassword ? 'text' : 'password'}
                 className="field-input"
-                placeholder="Enter your password"
+                placeholder={t('Enter your password')}
                 autoComplete="current-password"
                 value={password}
                 onChange={handlePasswordChange}
@@ -240,7 +246,7 @@ export default function Login() {
                 type="button"
                 className="password-toggle"
                 onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPassword ? t('Hide password') : t('Show password')}
                 aria-pressed={showPassword}
                 disabled={busy}
               >
@@ -249,7 +255,7 @@ export default function Login() {
             </div>
             {fieldErrors.password ? (
               <p className="field-error" id="password-error">
-                {fieldErrors.password}
+                {t(fieldErrors.password)}
               </p>
             ) : null}
           </div>
@@ -264,31 +270,31 @@ export default function Login() {
                 onChange={(event) => setRemember(event.target.checked)}
                 disabled={busy}
               />
-              <span>Remember me</span>
+              <span>{t('Remember me')}</span>
             </label>
             <button type="button" className="link-button" onClick={handleForgotPassword}>
-              Forgot Password?
+              {t('Forgot Password?')}
             </button>
           </div>
 
           {formError ? (
             <div className="form-alert form-alert--error" role="alert">
               <AlertIcon />
-              <span>{formError}</span>
+              <span>{t(formError)}</span>
             </div>
           ) : null}
 
           {formNotice ? (
             <div className="form-alert form-alert--info" role="status">
               <InfoIcon />
-              <span>{formNotice}</span>
+              <span>{t(formNotice)}</span>
             </div>
           ) : null}
 
           {status === 'success' ? (
             <div className="form-alert form-alert--success" role="status">
               <CheckCircleIcon />
-              <span>{MESSAGES.success}</span>
+              <span>{t('Login successful. Redirecting...')}</span>
             </div>
           ) : null}
 
@@ -301,26 +307,26 @@ export default function Login() {
             {status === 'submitting' ? (
               <>
                 <span className="spinner" aria-hidden="true" />
-                <span>Signing in...</span>
+                <span>{t('Signing in...')}</span>
               </>
             ) : status === 'success' ? (
               <>
                 <CheckIcon className="submit-button__icon" />
-                <span>Signed In</span>
+                <span>{t('Signed In')}</span>
               </>
             ) : (
-              'Sign In'
+              t('Sign In')
             )}
           </button>
         </form>
 
         <p className="signup-row">
-          Don&apos;t have an account? <Link to="/register">Create an account</Link>
+          {t("Don't have an account?")} <Link to="/register">{t('Create an account')}</Link>
         </p>
 
         <p className="trust-note">
           <ShieldIcon />
-          <span>Your privacy matters. Your health information is protected.</span>
+          <span>{t('Your privacy matters. Your health information is protected.')}</span>
         </p>
       </section>
     </main>

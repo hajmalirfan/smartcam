@@ -4,7 +4,13 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.database.connection import get_db
 from app.models.user import User
-from app.schemas.auth import LoginRequest, LogoutRequest, RefreshRequest, RegisterRequest, TokenResponse
+from app.schemas.auth import (
+    LoginRequest,
+    LogoutRequest,
+    RefreshRequest,
+    RegisterRequest,
+    TokenResponse,
+)
 from app.schemas.user import UserResponse
 from app.services import auth_service
 
@@ -38,7 +44,11 @@ def register(
     return UserResponse.model_validate(user)
 
 
-@router.post("/login", response_model=TokenResponse, summary="Sign in with email and password")
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    summary="Sign in with email and password",
+)
 def login(
     payload: LoginRequest,
     request: Request,

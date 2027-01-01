@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Loader from '../../components/common/Loader'
+import { LogoMark } from '../../components/common/Brand'
 import {
   AlertIcon,
   ChevronRightIcon,
   ClockIcon,
   DocumentIcon,
-  EyeIcon,
   SparklesIcon,
   UserIcon,
 } from '../../components/common/icons'
 import { useAuth } from '../../context/AuthContext'
+import { useI18n } from '../../i18n/LanguageContext'
 import { screeningService } from '../../services/screeningService'
 
 const QUICK_ACTIONS = [
@@ -57,7 +58,7 @@ function categoryFor(screening) {
   return KNOWN_CLASSES.has(screening.predicted_class) ? screening.predicted_class : 'other'
 }
 
-function buildUsage(screenings) {
+function buildUsage(screenings, locale) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
@@ -71,8 +72,8 @@ function buildUsage(screenings) {
     })
     days.push({
       key: localDateKey(date),
-      label: date.toLocaleDateString('en-US', { weekday: 'short' }),
-      fullLabel: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      label: date.toLocaleDateString(locale, { weekday: 'short' }),
+      fullLabel: date.toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
       counts,
       total: 0,
     })
@@ -149,30 +150,47 @@ function buildUsage(screenings) {
 }
 
 function UsageChart({ usage }) {
+  const { t } = useI18n()
   const { days, axisMax, ticks, legend, screeningCount, analysedCount, averageConfidence, topResult, topCount } = usage
   const hasActivity = days.some((day) => day.total > 0)
 
-  const chartLabel = `AI model usage over the last ${USAGE_DAYS} days: ${days
-    .map((day) => `${day.fullLabel}, ${day.total} ${day.total === 1 ? 'screening' : 'screenings'}`)
-    .join('; ')}.`
+  const daySummary = days
+    .map(
+      (day) => `${day.fullLabel}, ${day.total} ${t(day.total === 1 ? 'screening' : 'screenings')}`,
+    )
+    .join('; ')
+  const chartLabel = t('AI model usage over the last {days} days: {summary}.', {
+    days: USAGE_DAYS,
+    summary: daySummary,
+  })
 
   const stats = [
     {
-      label: 'AI analyses',
+      label: t('AI analyses'),
       value: String(analysedCount),
-      hint: `${screeningCount} ${screeningCount === 1 ? 'screening' : 'screenings'} in ${USAGE_DAYS} days`,
+      hint: t(
+        screeningCount === 1
+          ? '{count} screening in {days} days'
+          : '{count} screenings in {days} days',
+        { count: screeningCount, days: USAGE_DAYS },
+      ),
     },
     {
-      label: 'Avg. confidence',
+      label: t('Avg. confidence'),
       value: averageConfidence === null ? '—' : `${averageConfidence}%`,
-      hint: averageConfidence === null ? 'No analysed images yet' : 'Across analysed images',
+      hint: averageConfidence === null ? t('No analysed images yet') : t('Across analysed images'),
     },
     {
-      label: 'Top result',
-      value: topResult || '—',
+      label: t('Top result'),
+      value: topResult ? t(topResult) : '—',
       hint: topResult
-        ? `${topCount} of ${analysedCount} ${analysedCount === 1 ? 'analysis' : 'analyses'}`
-        : 'No model results yet',
+        ? t(
+            analysedCount === 1
+              ? '{count} of {total} analysis'
+              : '{count} of {total} analyses',
+            { count: topCount, total: analysedCount },
+          )
+        : t('No model results yet'),
     },
   ]
 
@@ -209,9 +227,10 @@ function UsageChart({ usage }) {
                   <div
                     className="usage-bar__col"
                     style={{ height: `${(day.total / axisMax) * 100}%` }}
-                    title={`${day.fullLabel}: ${day.total} ${
-                      day.total === 1 ? 'screening' : 'screenings'
-                    }`}
+                    title={`${day.fullLabel}: ${t(
+                      day.total === 1 ? '{count} screening' : '{count} screenings',
+                      { count: day.total },
+                    )}`}
                   >
                     <span className="usage-bar__value">{day.total}</span>
                     <div className="usage-bar__stack">
@@ -233,7 +252,7 @@ function UsageChart({ usage }) {
 
           {!hasActivity ? (
             <div className="usage-chart__empty" aria-hidden="true">
-              <span>No screening activity in the last {USAGE_DAYS} days</span>
+              <span>{t('No screening activity in the last {days} days', { days: USAGE_DAYS })}</span>
             </div>
           ) : null}
         </div>
@@ -250,14 +269,14 @@ function UsageChart({ usage }) {
       </div>
 
       <div className="model-usage__footer">
-        <ul className="usage-legend" aria-label="Model results in this period">
+        <ul className="usage-legend" aria-label={t('Model results in this period')}>
           {legend.map((item) => (
             <li key={item.key}>
               <span
                 className={`usage-legend__dot usage-legend__dot--${item.tone}`}
                 aria-hidden="true"
               />
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
               <strong>{item.count}</strong>
             </li>
           ))}
@@ -265,9 +284,9 @@ function UsageChart({ usage }) {
         {screeningCount === 0 ? (
           <p className="model-usage__note">
             <Link to="/patient/screening" className="text-link">
-              Start a screening
+              {t('Start a screening')}
             </Link>{' '}
-            to see your AI model usage here.
+            {t('to see your AI model usage here.')}
           </p>
         ) : null}
       </div>
@@ -277,7 +296,8 @@ function UsageChart({ usage }) {
 
 export default function Dashboard() {
   const { user } = useAuth()
-  const firstName = (user?.fullName || '').trim().split(/\s+/)[0] || 'there'
+  const { t, locale } = useI18n()
+  const firstName = (user?.fullName || '').trim().split(/\s+/)[0] || ''
   const [screenings, setScreenings] = useState([])
   const [usageStatus, setUsageStatus] = useState('loading') // loading | ready | error
   const [usageError, setUsageError] = useState('')
@@ -303,7 +323,7 @@ export default function Dashboard() {
     return () => controller.abort()
   }, [loadUsage])
 
-  const usage = useMemo(() => buildUsage(screenings), [screenings])
+  const usage = useMemo(() => buildUsage(screenings, locale), [screenings, locale])
 
   return (
     <div className="patient-page">
@@ -311,30 +331,33 @@ export default function Dashboard() {
         <div className="patient-hero__text">
           <span className="patient-hero__badge">
             <SparklesIcon />
-            AI-powered eye screening
+            {t('AI-powered eye screening')}
           </span>
-          <h2 id="patient-welcome-heading">Welcome back, {firstName}!</h2>
+          <h2 id="patient-welcome-heading">
+            {t('Welcome back, {name}!', { name: firstName || t('there') })}
+          </h2>
           <p>
-            Your eye health at a glance. Complete a screening, review your reports, or ask
-            SmartEye AI anything about your eyes.
+            {t(
+              'Your eye health at a glance. Complete a screening, review your reports, or ask SmartEye AI anything about your eyes.',
+            )}
           </p>
           <div className="patient-hero__actions">
             <Link to="/patient/reports" className="btn btn--ghost-light">
               <DocumentIcon />
-              View Reports
+              {t('View Reports')}
             </Link>
           </div>
         </div>
         <div className="patient-hero__art" aria-hidden="true">
           <span className="patient-hero__ring patient-hero__ring--one" />
           <span className="patient-hero__ring patient-hero__ring--two" />
-          <EyeIcon />
+          <LogoMark />
         </div>
       </section>
 
       <section aria-labelledby="quick-actions-heading">
         <div className="section-heading">
-          <h3 id="quick-actions-heading">Quick actions</h3>
+          <h3 id="quick-actions-heading">{t('Quick actions')}</h3>
         </div>
         <div className="quick-grid">
           {QUICK_ACTIONS.map(({ to, icon: ActionIcon, title, text }) => (
@@ -343,8 +366,8 @@ export default function Dashboard() {
                 <ActionIcon />
               </span>
               <span className="quick-card__body">
-                <strong>{title}</strong>
-                <span>{text}</span>
+                <strong>{t(title)}</strong>
+                <span>{t(text)}</span>
               </span>
               <span className="quick-card__arrow" aria-hidden="true">
                 <ChevronRightIcon />
@@ -357,18 +380,20 @@ export default function Dashboard() {
       <section className="panel-card model-usage" aria-labelledby="model-usage-heading">
         <div className="panel-card__header model-usage__header">
           <div>
-            <h3 id="model-usage-heading">Model usage</h3>
-            <p>Your AI eye-screening activity over the last {USAGE_DAYS} days</p>
+            <h3 id="model-usage-heading">{t('Model usage')}</h3>
+            <p>
+              {t('Your AI eye-screening activity over the last {days} days', { days: USAGE_DAYS })}
+            </p>
           </div>
           <span className="panel-card__badge">
             <ClockIcon />
-            Last {USAGE_DAYS} days
+            {t('Last {days} days', { days: USAGE_DAYS })}
           </span>
         </div>
 
         {usageStatus === 'loading' ? (
           <div className="model-usage__state" aria-busy="true">
-            <Loader label="Loading model usage..." />
+            <Loader label={t('Loading model usage...')} />
           </div>
         ) : null}
 
@@ -377,9 +402,9 @@ export default function Dashboard() {
             <span className="empty-state__icon empty-state__icon--danger">
               <AlertIcon />
             </span>
-            <p>{usageError}</p>
+            <p>{t(usageError)}</p>
             <button type="button" className="btn btn--soft" onClick={() => loadUsage()}>
-              Try Again
+              {t('Try Again')}
             </button>
           </div>
         ) : null}

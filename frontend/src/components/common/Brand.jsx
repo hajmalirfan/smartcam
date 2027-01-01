@@ -1,3 +1,5 @@
+import { useI18n } from '../../i18n/LanguageContext'
+
 export function EyeMark() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
@@ -14,21 +16,35 @@ export function EyeMark() {
 }
 
 /**
- * SmartEye brand lockup: eye mark + wordmark + tagline.
- * `tone="light"` inverts the colours for dark surfaces.
+ * Square SmartEye logo mark (phone + eye + shield) cut from the brand
+ * artwork. Size and corner radius are controlled by the parent CSS class.
  */
-export default function Brand({ tagline = true, tone = 'dark' }) {
+export function LogoMark({ className = '', alt = '' }) {
   return (
-    <div className={`brand brand--${tone}`}>
-      <span className="brand-mark">
-        <EyeMark />
-      </span>
-      <span className="brand-text">
-        <span className="brand-name">
-          Smart<span>Eye</span>
-        </span>
-        {tagline ? <span className="brand-tagline">AI-Powered Eye Screening</span> : null}
-      </span>
+    <img
+      src="/logo-mark.png"
+      alt={alt}
+      aria-hidden={alt ? undefined : 'true'}
+      draggable="false"
+      className={`logo-mark${className ? ` ${className}` : ''}`}
+    />
+  )
+}
+
+/**
+ * SmartEye brand lockup: the full logo artwork with wordmark, tagline and
+ * sparkle. Sizing is controlled by the surrounding layout CSS.
+ */
+export default function Brand({ className = '' }) {
+  const { t } = useI18n()
+  return (
+    <div className={`brand${className ? ` ${className}` : ''}`}>
+      <img
+        src="/logo-full.png"
+        alt={t('SmartEye — AI-Powered Eye Screening')}
+        className="brand-logo"
+        draggable="false"
+      />
     </div>
   )
 }

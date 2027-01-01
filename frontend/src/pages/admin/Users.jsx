@@ -3,10 +3,12 @@ import Loader from '../../components/common/Loader'
 import UserTable from '../../components/admin/UserTable'
 import { AlertIcon, UserIcon } from '../../components/common/icons'
 import { useAuth } from '../../context/AuthContext'
+import { useI18n } from '../../i18n/LanguageContext'
 import { adminService } from '../../services/adminService'
 
 export default function Users() {
   const { user: currentUser } = useAuth()
+  const { t } = useI18n()
   const [users, setUsers] = useState([])
   const [searchInput, setSearchInput] = useState('')
   const [query, setQuery] = useState('')
@@ -66,12 +68,12 @@ export default function Users() {
     <div className="patient-page admin-page">
       <div className="page-heading">
         <div>
-          <h2>Users</h2>
-          <p>Review patient and administrator accounts, and control who can sign in.</p>
+          <h2>{t('Users')}</h2>
+          <p>{t('Review patient and administrator accounts, and control who can sign in.')}</p>
         </div>
         {status === 'ready' ? (
           <span className="count-pill">
-            {users.length} {users.length === 1 ? 'user' : 'users'}
+            {t(users.length === 1 ? '{count} user' : '{count} users', { count: users.length })}
           </span>
         ) : null}
       </div>
@@ -79,15 +81,15 @@ export default function Users() {
       {actionError ? (
         <div className="form-alert form-alert--error" role="alert">
           <AlertIcon />
-          <span>{actionError}</span>
+          <span>{t(actionError)}</span>
         </div>
       ) : null}
 
       <section className="panel-card" aria-labelledby="admin-users-heading">
         <div className="panel-card__header">
           <div>
-            <h3 id="admin-users-heading">All accounts</h3>
-            <p>Deactivated accounts cannot sign in until they are reactivated.</p>
+            <h3 id="admin-users-heading">{t('All accounts')}</h3>
+            <p>{t('Deactivated accounts cannot sign in until they are reactivated.')}</p>
           </div>
         </div>
 
@@ -96,20 +98,20 @@ export default function Users() {
             <input
               type="search"
               className="admin-input"
-              placeholder="Search by name or email"
-              aria-label="Search users by name or email"
+              placeholder={t('Search by name or email')}
+              aria-label={t('Search users by name or email')}
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
             />
             <button type="submit" className="btn btn--soft">
-              Search
+              {t('Search')}
             </button>
           </div>
         </form>
 
         {status === 'loading' ? (
           <div className="admin-table-state" aria-busy="true">
-            <Loader label="Loading users..." />
+            <Loader label={t('Loading users...')} />
           </div>
         ) : null}
 
@@ -118,11 +120,11 @@ export default function Users() {
             <span className="empty-state__icon empty-state__icon--danger">
               <AlertIcon />
             </span>
-            <h4>Could not load users</h4>
-            <p>{error}</p>
+            <h4>{t('Could not load users')}</h4>
+            <p>{t(error)}</p>
             <div className="empty-state__actions">
               <button type="button" className="btn btn--primary" onClick={() => loadUsers()}>
-                Try Again
+                {t('Try Again')}
               </button>
             </div>
           </div>
@@ -133,11 +135,11 @@ export default function Users() {
             <span className="empty-state__icon">
               <UserIcon />
             </span>
-            <h4>No users found</h4>
+            <h4>{t('No users found')}</h4>
             <p>
               {query
-                ? `No account matches “${query}”. Try a different name or email.`
-                : 'Registered accounts will appear here.'}
+                ? t('No account matches “{query}”. Try a different name or email.', { query })
+                : t('Registered accounts will appear here.')}
             </p>
           </div>
         ) : null}

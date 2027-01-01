@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Loader from '../../components/common/Loader'
 import ScreeningTable from '../../components/admin/ScreeningTable'
 import { AlertIcon, DocumentIcon } from '../../components/common/icons'
+import { useI18n } from '../../i18n/LanguageContext'
 import { adminService } from '../../services/adminService'
 
 const DECISION_OPTIONS = [
@@ -12,6 +13,7 @@ const DECISION_OPTIONS = [
 ]
 
 export default function Screenings() {
+  const { t } = useI18n()
   const [screenings, setScreenings] = useState([])
   const [decision, setDecision] = useState('')
   const [searchInput, setSearchInput] = useState('')
@@ -59,12 +61,14 @@ export default function Screenings() {
     <div className="patient-page admin-page">
       <div className="page-heading">
         <div>
-          <h2>Screenings</h2>
-          <p>Every AI eye-screening run across all patients, newest first.</p>
+          <h2>{t('Screenings')}</h2>
+          <p>{t('Every AI eye-screening run across all patients, newest first.')}</p>
         </div>
         {status === 'ready' ? (
           <span className="count-pill">
-            {screenings.length} {screenings.length === 1 ? 'screening' : 'screenings'}
+            {t(screenings.length === 1 ? '{count} screening' : '{count} screenings', {
+              count: screenings.length,
+            })}
           </span>
         ) : null}
       </div>
@@ -72,8 +76,8 @@ export default function Screenings() {
       <section className="panel-card" aria-labelledby="admin-screenings-heading">
         <div className="panel-card__header">
           <div>
-            <h3 id="admin-screenings-heading">Screening history</h3>
-            <p>Latest 100 runs matching the filters below.</p>
+            <h3 id="admin-screenings-heading">{t('Screening history')}</h3>
+            <p>{t('Latest 100 runs matching the filters below.')}</p>
           </div>
         </div>
 
@@ -81,13 +85,13 @@ export default function Screenings() {
           <div className="admin-toolbar__filters">
             <select
               className="admin-select"
-              aria-label="Filter by decision"
+              aria-label={t('Filter by decision')}
               value={decision}
               onChange={(event) => setDecision(event.target.value)}
             >
               {DECISION_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
@@ -95,13 +99,13 @@ export default function Screenings() {
               <input
                 type="search"
                 className="admin-input"
-                placeholder="Search by patient name or email"
-                aria-label="Search screenings by patient name or email"
+                placeholder={t('Search by patient name or email')}
+                aria-label={t('Search screenings by patient name or email')}
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
               />
               <button type="submit" className="btn btn--soft">
-                Search
+                {t('Search')}
               </button>
             </form>
           </div>
@@ -109,7 +113,7 @@ export default function Screenings() {
 
         {status === 'loading' ? (
           <div className="admin-table-state" aria-busy="true">
-            <Loader label="Loading screenings..." />
+            <Loader label={t('Loading screenings...')} />
           </div>
         ) : null}
 
@@ -118,11 +122,11 @@ export default function Screenings() {
             <span className="empty-state__icon empty-state__icon--danger">
               <AlertIcon />
             </span>
-            <h4>Could not load screenings</h4>
-            <p>{error}</p>
+            <h4>{t('Could not load screenings')}</h4>
+            <p>{t(error)}</p>
             <div className="empty-state__actions">
               <button type="button" className="btn btn--primary" onClick={() => loadScreenings()}>
-                Try Again
+                {t('Try Again')}
               </button>
             </div>
           </div>
@@ -133,11 +137,11 @@ export default function Screenings() {
             <span className="empty-state__icon">
               <DocumentIcon />
             </span>
-            <h4>No screenings found</h4>
+            <h4>{t('No screenings found')}</h4>
             <p>
               {decision || query
-                ? 'No screening matches these filters. Try changing the decision or search.'
-                : 'Patient screening runs will appear here once images are submitted.'}
+                ? t('No screening matches these filters. Try changing the decision or search.')
+                : t('Patient screening runs will appear here once images are submitted.')}
             </p>
           </div>
         ) : null}

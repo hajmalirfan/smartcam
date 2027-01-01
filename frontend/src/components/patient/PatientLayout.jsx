@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import Brand from '../common/Brand'
+import Brand, { LogoMark } from '../common/Brand'
 import {
   CameraIcon,
   DocumentIcon,
@@ -11,6 +11,8 @@ import {
   UserIcon,
 } from '../common/icons'
 import { useAuth } from '../../context/AuthContext'
+import { useI18n } from '../../i18n/LanguageContext'
+import LanguageSwitcher from '../common/LanguageSwitcher'
 import AIChat from '../common/AIChat'
 
 const NAV_ITEMS = [
@@ -42,6 +44,7 @@ export function initialsFor(name, email) {
  */
 export default function PatientLayout() {
   const { user, logout } = useAuth()
+  const { t } = useI18n()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
@@ -59,8 +62,8 @@ export default function PatientLayout() {
   }, [location.pathname])
 
   useEffect(() => {
-    document.title = `${pageTitle} · SmartEye`
-  }, [pageTitle])
+    document.title = `${t(pageTitle)} · SmartEye`
+  }, [pageTitle, t])
 
   // The floating chat panel is not needed on the dedicated assistant page.
   useEffect(() => {
@@ -83,21 +86,21 @@ export default function PatientLayout() {
         type="button"
         className={`patient-sidebar-overlay${sidebarOpen ? ' is-visible' : ''}`}
         onClick={() => setSidebarOpen(false)}
-        aria-label="Close navigation menu"
+        aria-label={t('Close navigation menu')}
         tabIndex={sidebarOpen ? 0 : -1}
       />
 
       <aside
         className={`patient-sidebar${sidebarOpen ? ' is-open' : ''}`}
-        aria-label="Patient navigation"
+        aria-label={t('Patient navigation')}
       >
         <div className="patient-sidebar__brand">
-          <Brand tagline={false} tone="light" />
+          <Brand />
         </div>
 
-        <p className="patient-sidebar__label">Menu</p>
+        <p className="patient-sidebar__label">{t('Menu')}</p>
 
-        <nav className="patient-nav" aria-label="Main">
+        <nav className="patient-nav" aria-label={t('Main')}>
           {NAV_ITEMS.map(({ to, label, icon: ItemIcon, end }) => (
             <NavLink
               key={to}
@@ -108,7 +111,7 @@ export default function PatientLayout() {
               <span className="patient-nav__icon">
                 <ItemIcon />
               </span>
-              <span>{label}</span>
+              <span>{t(label)}</span>
             </NavLink>
           ))}
         </nav>
@@ -121,13 +124,13 @@ export default function PatientLayout() {
           </span>
           <div className="patient-sidebar__user-text">
             <strong title={displayName}>{displayName}</strong>
-            <span title={user?.email || ''}>{user?.email || 'Signed in'}</span>
+            <span title={user?.email || ''}>{user?.email || t('Signed in')}</span>
           </div>
         </div>
 
         <button type="button" className="patient-signout" onClick={logout}>
           <LogoutIcon />
-          <span>Sign Out</span>
+          <span>{t('Sign Out')}</span>
         </button>
       </aside>
 
@@ -137,23 +140,28 @@ export default function PatientLayout() {
             type="button"
             className="patient-topbar__menu"
             onClick={() => setSidebarOpen(true)}
-            aria-label="Open navigation menu"
+            aria-label={t('Open navigation menu')}
             aria-expanded={sidebarOpen}
           >
             <MenuIcon />
           </button>
 
+          <span className="patient-topbar__logo" aria-hidden="true">
+            <LogoMark />
+          </span>
+
           <div className="patient-topbar__title">
-            <span>Patient Portal</span>
-            <h1>{pageTitle}</h1>
+            <span>{t('Patient Portal')}</span>
+            <h1>{t(pageTitle)}</h1>
           </div>
 
           <div className="patient-topbar__actions">
+            <LanguageSwitcher />
             <NavLink
               to="/patient/profile"
               className="patient-avatar patient-avatar--top"
-              aria-label="Open profile"
-              title="Profile"
+              aria-label={t('Open profile')}
+              title={t('Profile')}
             >
               {initials}
             </NavLink>
@@ -170,11 +178,11 @@ export default function PatientLayout() {
           type="button"
           className="ai-launcher"
           onClick={() => setChatOpen(true)}
-          aria-label="Open SmartEye AI Assistant"
+          aria-label={t('Open SmartEye AI Assistant')}
           title="SmartEye AI"
         >
           <span className="ai-launcher__icon" aria-hidden="true">
-            <SparklesIcon />
+            <LogoMark />
           </span>
         </button>
       ) : null}

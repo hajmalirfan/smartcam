@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { CloseIcon, SendIcon, SparklesIcon, TrashIcon } from './icons'
+import { useI18n } from '../../i18n/LanguageContext'
+import { CloseIcon, MicIcon, SendIcon, TrashIcon } from './icons'
+import { LogoMark } from './Brand'
 import { getAssistantReply, getSuggestedPrompts } from '../../services/aiAssistant'
+import {
+  VOICE_ERROR_KEYS,
+  VOICE_UNSUPPORTED_KEY,
+  isSpeechRecognitionSupported,
+  startSpeechRecognition,
+} from '../../services/voiceToText'
 
 const MAX_STORED_MESSAGES = 60
+const MAX_INPUT_LENGTH = 2000
 
 function createId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -12,24 +21,38 @@ function createId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-function formatTime(timestamp) {
+function formatTime(timestamp, locale) {
   const date = new Date(timestamp)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 }
 
-function welcomeMessage(firstName, isAdmin) {
+function welcomeMessage(firstName, isAdmin, t) {
+  const name = firstName ? ` ${firstName}` : ''
+  const content = isAdmin
+    ? `${t("Hi{name}! I'm SmartEye AI, your admin console assistant.", { name })}\n\n${t(
+        'Ask me how to use the dashboard, manage user accounts, or anything about eye screening.',
+      )}`
+    : `${t("Hi{name}! I'm SmartEye AI, your eye-health assistant.", { name })}\n\n${t(
+        'Ask me anything about eye screening, understanding your report or keeping your eyes healthy.',
+      )}`
   return {
     id: createId(),
     role: 'assistant',
-    content: isAdmin
-      ? `Hi${firstName ? ` ${firstName}` : ''}! I'm SmartEye AI, your admin console assistant.\n\nAsk me how to use the dashboard, manage user accounts, work through the review queue, or anything about eye screening.`
-      : `Hi${firstName ? ` ${firstName}` : ''}! I'm SmartEye AI, your eye-health assistant.\n\nAsk me anything about eye screening, understanding your report or keeping your eyes healthy.`,
+    content,
     createdAt: Date.now(),
   }
 }
 
-function loadMessages(storageKey, firstName, isAdmin) {
+function loadInteractionId(storageKey) {
+  try {
+    return window.localStorage.getItem(storageKey) || null
+  } catch {
+    return null
+  }
+}
+
+function loadMessages(storageKey) {
   try {
     const raw = window.localStorage.getItem(storageKey)
     if (raw) {
@@ -45,7 +68,7 @@ function loadMessages(storageKey, firstName, isAdmin) {
   } catch {
     // Ignore corrupted storage and start a fresh conversation.
   }
-  return [welcomeMessage(firstName, isAdmin)]
+  return null
 }
 
 /**
@@ -53,9 +76,13 @@ function loadMessages(storageKey, firstName, isAdmin) {
  * (`variant="panel"`) or as the full-height card on the AI Assistant page.
  * `audience="admin"` switches the greeting, suggestions and knowledge base to
  * the administrator console; the default keeps the patient experience.
+ *
+ * Voice input uses the browser's built-in Speech Recognition API (Chrome /
+ * Edge) — no model is bundled, and recognition follows the active UI language.
  */
 export default function AIChat({ variant = 'panel', audience = 'patient', onClose }) {
   const { user } = useAuth()
+  const { language, locale, speechLanguage, t } = useI18n()
   const firstName = (user?.fullName || '').trim().split(/\s+/)[0] || ''
   const isAdmin = audience === 'admin'
   const role = isAdmin ? 'admin' : 'patient'
@@ -64,22 +91,51 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
     () => `smarteye.assistant.v1.${isAdmin ? 'admin.' : ''}${user?.email || 'guest'}`,
     [isAdmin, user?.email],
   )
-  const prompts = useMemo(() => getSuggestedPrompts(role), [role])
+  const interactionStorageKey = useMemo(() => `${storageKey}.interaction`, [storageKey])
+  const prompts = useMemo(() => getSuggestedPrompts(role, language), [role, language])
 
-  const [messages, setMessages] = useState(() => loadMessages(storageKey, firstName, isAdmin))
+  const [messages, setMessages] = useState(
+    () => loadMessages(storageKey) || [welcomeMessage(firstName, isAdmin, t)],
+  )
+  const [interactionId, setInteractionId] = useState(() => loadInteractionId(interactionStorageKey))
   const [draft, setDraft] = useState('')
   const [thinking, setThinking] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [voiceError, setVoiceError] = useState('')
 
   const listRef = useRef(null)
   const inputRef = useRef(null)
   const mountedRef = useRef(true)
+  const recognitionRef = useRef(null)
+  const baseDraftRef = useRef('')
+  const draftRef = useRef('')
+
+  // Keep a ref copy of the draft for speech callbacks and end-of-session focus.
+  useEffect(() => {
+    draftRef.current = draft
+  }, [draft])
 
   // Reload the conversation if the signed-in account or audience changes.
   useEffect(() => {
-    setMessages(loadMessages(storageKey, firstName, isAdmin))
+    setMessages(loadMessages(storageKey) || [welcomeMessage(firstName, isAdmin, t)])
+    setInteractionId(loadInteractionId(interactionStorageKey))
     setDraft('')
     setThinking(false)
-  }, [storageKey, firstName, isAdmin])
+    // `t` intentionally omitted: only reload on account/audience change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey, interactionStorageKey, firstName, isAdmin])
+
+  // Keep an untouched welcome message in the currently selected language.
+  useEffect(() => {
+    setMessages((previous) => {
+      if (previous.length === 1 && previous[0]?.role === 'assistant') {
+        return [welcomeMessage(firstName, isAdmin, t)]
+      }
+      return previous
+    })
+    // Only re-render the greeting when the language changes, not on every t change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language])
 
   useEffect(() => {
     mountedRef.current = true
@@ -99,6 +155,19 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
       // Storage can be unavailable (private mode / quota). Chat still works in memory.
     }
   }, [messages, storageKey])
+
+  // Remember the Gemini interaction id so follow-up questions keep context.
+  useEffect(() => {
+    try {
+      if (interactionId) {
+        window.localStorage.setItem(interactionStorageKey, interactionId)
+      } else {
+        window.localStorage.removeItem(interactionStorageKey)
+      }
+    } catch {
+      // Storage can be unavailable (private mode / quota). Chat still works in memory.
+    }
+  }, [interactionId, interactionStorageKey])
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -131,10 +200,110 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [variant, onClose])
 
+  const stopListening = useCallback(() => {
+    const recognition = recognitionRef.current
+    recognitionRef.current = null
+    if (recognition) {
+      try {
+        recognition.stop()
+      } catch {
+        // Already stopped.
+      }
+    }
+    setListening(false)
+  }, [])
+
+  // Stop dictation and release the microphone when the chat unmounts.
+  useEffect(
+    () => () => {
+      const recognition = recognitionRef.current
+      recognitionRef.current = null
+      if (recognition) {
+        try {
+          recognition.abort()
+        } catch {
+          // Already stopped.
+        }
+      }
+    },
+    [],
+  )
+
+  // Changing the interface language ends the current dictation session so the
+  // next attempt listens in the newly selected language.
+  useEffect(() => {
+    stopListening()
+    setVoiceError('')
+  }, [speechLanguage, stopListening])
+
+  const toggleListening = useCallback(() => {
+    if (listening) {
+      stopListening()
+      return
+    }
+
+    setVoiceError('')
+
+    if (!isSpeechRecognitionSupported()) {
+      setVoiceError(t(VOICE_UNSUPPORTED_KEY))
+      return
+    }
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      setVoiceError(t('Voice input requires a secure connection (HTTPS or localhost).'))
+      return
+    }
+
+    baseDraftRef.current = draftRef.current
+    const baseDraft = baseDraftRef.current
+
+    const controller = startSpeechRecognition({
+      lang: speechLanguage,
+      onStart: () => {
+        if (!mountedRef.current) return
+        setListening(true)
+      },
+      onTranscript: (transcript) => {
+        if (!mountedRef.current) return
+        const prefix = baseDraft.trim() ? `${baseDraft.trimEnd()} ` : ''
+        const next = `${prefix}${transcript}`.slice(0, MAX_INPUT_LENGTH)
+        draftRef.current = next
+        setDraft(next)
+      },
+      onError: (code) => {
+        if (!mountedRef.current) return
+        if (code === 'no-speech') {
+          setVoiceError(t(VOICE_ERROR_KEYS[code]))
+          return
+        }
+        setVoiceError(t(VOICE_ERROR_KEYS[code] || 'Voice input could not start. Please try again.'))
+      },
+      onEnd: () => {
+        recognitionRef.current = null
+        if (!mountedRef.current) return
+        setListening(false)
+        window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
+      },
+    })
+
+    if (!controller) {
+      if (isSpeechRecognitionSupported()) {
+        setVoiceError(t('Voice input could not start. Please try again.'))
+      } else {
+        setVoiceError(t(VOICE_UNSUPPORTED_KEY))
+      }
+      return
+    }
+
+    recognitionRef.current = controller
+    setListening(true)
+  }, [listening, speechLanguage, stopListening, t])
+
   const sendMessage = useCallback(
     async (rawText) => {
       const text = String(rawText || '').trim()
       if (!text || thinking) return
+
+      if (listening) stopListening()
 
       const userMessage = {
         id: createId(),
@@ -145,17 +314,26 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
 
       setMessages((previous) => [...previous, userMessage])
       setDraft('')
+      draftRef.current = ''
       setThinking(true)
 
       try {
-        const reply = await getAssistantReply(text, {
+        const history = messages
+          .filter((item) => item.role === 'user' || item.role === 'assistant')
+          .slice(-16)
+          .map(({ role: itemRole, content }) => ({ role: itemRole, content }))
+        const result = await getAssistantReply(text, {
           userName: user?.fullName || '',
           role,
+          language,
+          previousInteractionId: interactionId,
+          history,
         })
         if (!mountedRef.current) return
+        setInteractionId(result.interactionId || null)
         setMessages((previous) => [
           ...previous,
-          { id: createId(), role: 'assistant', content: reply, createdAt: Date.now() },
+          { id: createId(), role: 'assistant', content: result.reply, createdAt: Date.now() },
         ])
       } catch {
         if (!mountedRef.current) return
@@ -164,7 +342,7 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
           {
             id: createId(),
             role: 'assistant',
-            content: 'Sorry, something went wrong while preparing a reply. Please try again.',
+            content: t('Sorry, something went wrong while preparing a reply. Please try again.'),
             createdAt: Date.now(),
           },
         ])
@@ -175,7 +353,7 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
         }
       }
     },
-    [thinking, user?.fullName, role],
+    [thinking, listening, stopListening, user?.fullName, role, language, messages, interactionId, t],
   )
 
   function handleSubmit(event) {
@@ -191,31 +369,40 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
   }
 
   function handleNewChat() {
-    setMessages([welcomeMessage(firstName, isAdmin)])
+    stopListening()
+    setVoiceError('')
+    setMessages([welcomeMessage(firstName, isAdmin, t)])
+    setInteractionId(null)
     setDraft('')
+    draftRef.current = ''
     setThinking(false)
     inputRef.current?.focus({ preventScroll: true })
   }
 
   const showSuggestions = messages.length <= 1 && !thinking
   const canSend = draft.trim().length > 0 && !thinking
+  const voiceStatus = voiceError
+    ? { text: voiceError, isError: true }
+    : listening
+      ? { text: t('Listening... tap to stop'), isError: false }
+      : null
 
   return (
     <section
       className={`ai-chat ai-chat--${variant}`}
       role={variant === 'panel' ? 'dialog' : undefined}
-      aria-label="SmartEye AI Assistant"
+      aria-label={t('SmartEye AI Assistant')}
     >
       <header className="ai-chat__header">
         <div className="ai-chat__identity">
           <span className="ai-chat__avatar" aria-hidden="true">
-            <SparklesIcon />
+            <LogoMark />
           </span>
           <div className="ai-chat__identity-text">
             <strong>SmartEye AI</strong>
             <span className="ai-chat__status">
               <i aria-hidden="true" />
-              {isAdmin ? 'Admin console assistant' : 'Eye-health assistant'}
+              {isAdmin ? t('Admin console assistant') : t('Eye-health assistant')}
             </span>
           </div>
         </div>
@@ -224,8 +411,8 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
             type="button"
             className="ai-chat__icon-button"
             onClick={handleNewChat}
-            aria-label="Start a new chat"
-            title="New chat"
+            aria-label={t('Start a new chat')}
+            title={t('New chat')}
           >
             <TrashIcon />
           </button>
@@ -234,8 +421,8 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
               type="button"
               className="ai-chat__icon-button"
               onClick={onClose}
-              aria-label="Close assistant"
-              title="Close"
+              aria-label={t('Close assistant')}
+              title={t('Close')}
             >
               <CloseIcon />
             </button>
@@ -248,19 +435,19 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
           <div key={message.id} className={`ai-msg ai-msg--${message.role}`}>
             {message.role === 'assistant' ? (
               <span className="ai-msg__avatar" aria-hidden="true">
-                <SparklesIcon />
+                <LogoMark />
               </span>
             ) : null}
             <div className="ai-msg__bubble">
               <p>{message.content}</p>
-              <span className="ai-msg__time">{formatTime(message.createdAt)}</span>
+              <span className="ai-msg__time">{formatTime(message.createdAt, locale)}</span>
             </div>
           </div>
         ))}
 
         {showSuggestions ? (
-          <div className="ai-chat__suggestions" aria-label="Suggested questions">
-            <span className="ai-chat__suggestions-label">Try asking</span>
+          <div className="ai-chat__suggestions" aria-label={t('Suggested questions')}>
+            <span className="ai-chat__suggestions-label">{t('Try asking')}</span>
             <div className="ai-chat__chips">
               {prompts.map((prompt) => (
                 <button
@@ -279,9 +466,12 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
         {thinking ? (
           <div className="ai-msg ai-msg--assistant">
             <span className="ai-msg__avatar" aria-hidden="true">
-              <SparklesIcon />
+              <LogoMark />
             </span>
-            <div className="ai-msg__bubble ai-msg__bubble--typing" aria-label="SmartEye AI is typing">
+            <div
+              className="ai-msg__bubble ai-msg__bubble--typing"
+              aria-label={t('SmartEye AI is typing...')}
+            >
               <span className="ai-typing-dot" />
               <span className="ai-typing-dot" />
               <span className="ai-typing-dot" />
@@ -291,7 +481,7 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
       </div>
 
       <form className="ai-chat__composer" onSubmit={handleSubmit}>
-        <div className="ai-chat__input-wrap">
+        <div className={`ai-chat__input-wrap${listening ? ' is-listening' : ''}`}>
           <textarea
             ref={inputRef}
             className="ai-chat__input"
@@ -299,22 +489,49 @@ export default function AIChat({ variant = 'panel', audience = 'patient', onClos
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Message SmartEye AI..."
-            aria-label="Message SmartEye AI"
-            maxLength={2000}
+            placeholder={t('Message SmartEye AI...')}
+            aria-label={t('Message SmartEye AI')}
+            maxLength={MAX_INPUT_LENGTH}
+            disabled={listening}
           />
+          <button
+            type="button"
+            className={`ai-chat__mic${listening ? ' is-listening' : ''}`}
+            onClick={toggleListening}
+            disabled={thinking}
+            aria-label={listening ? t('Stop voice input') : t('Start voice input')}
+            aria-pressed={listening}
+            title={
+              listening
+                ? t('Stop voice input')
+                : `${t('Start voice input')} (${language === 'ta' ? 'தமிழ்' : 'English'})`
+            }
+          >
+            <MicIcon />
+          </button>
           <button
             type="submit"
             className="ai-chat__send"
             disabled={!canSend}
-            aria-label="Send message"
-            title="Send message"
+            aria-label={t('Send message')}
+            title={t('Send message')}
           >
             <SendIcon />
           </button>
         </div>
+        <p
+          className={`ai-chat__voice-status${voiceStatus ? ' is-visible' : ''}${
+            voiceStatus?.isError ? ' is-error' : ''
+          }`}
+          role={voiceStatus?.isError ? 'alert' : 'status'}
+          aria-live={voiceStatus?.isError ? 'assertive' : 'polite'}
+        >
+          {voiceStatus?.text || ''}
+        </p>
         <p className="ai-chat__hint">
-          SmartEye AI can make mistakes. It is not a substitute for professional medical advice.
+          {t(
+            'SmartEye AI can make mistakes. It is not a substitute for professional medical advice.',
+          )}
         </p>
       </form>
     </section>

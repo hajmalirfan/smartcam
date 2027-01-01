@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import html
 import io
+import shutil
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -31,6 +32,8 @@ from app.models.user import User
 
 REPORT_TITLE = "Ophthalmology Preliminary Eye Examination Report"
 REPORT_SUBTITLE = "Automated image-based screening report - not a medical diagnosis"
+LOGO_PATH = Path(__file__).resolve().parents[1] / "assets" / "logo-mark.png"
+LOGO_FILE = "smarteye-logo.png"
 
 CLASS_ORDER = ("normal", "cataract", "pterygium")
 
@@ -122,6 +125,10 @@ REPORT_CSS = """
 body { font-family: sans-serif; font-size: 9.5pt; line-height: 1.42; color: #1c2b3a; }
 h1 { font-size: 19pt; font-weight: bold; color: #0b1f3a; margin: 2pt 0 3pt 0; line-height: 1.2; }
 p { margin: 0 0 6pt 0; }
+.report-head { width: 100%; border-collapse: collapse; margin: 0 0 2pt 0; }
+.report-head td { vertical-align: middle; padding: 0; }
+.report-head td.logo { width: 52pt; padding-right: 10pt; }
+.report-head td.logo img { width: 46pt; height: 46pt; border-radius: 10pt; }
 .brand { font-size: 8pt; font-weight: bold; letter-spacing: 0.12em; text-transform: uppercase; color: #1463d6; margin: 0 0 4pt 0; }
 .subtitle { font-size: 9.5pt; color: #5b6b7f; margin: 0 0 10pt 0; }
 h2 { font-size: 12pt; font-weight: bold; color: #1463d6; margin: 14pt 0 5pt 0; page-break-after: avoid; }
@@ -783,9 +790,13 @@ def _build_blocks(
     # every table and section heading on the same page and start a new page
     # whenever the next block would not fit.
     blocks: list[str] = [
+        '<table class="report-head"><tr>'
+        f'<td class="logo"><img src="{LOGO_FILE}" /></td>'
+        "<td>"
         '<div class="brand">SmartEye - AI Eye Screening</div>'
         f"<h1>{e(REPORT_TITLE)}</h1>"
         f'<p class="subtitle">{e(REPORT_SUBTITLE)}</p>'
+        "</td></tr></table>"
         f"{meta}"
         f"{banner}"
     ]
@@ -921,6 +932,8 @@ def build_screening_report_pdf(
         prepared = _prepare_image(image_path, content_type, workdir)
         image_file = prepared[0] if prepared else None
         image_dims = (prepared[1], prepared[2]) if prepared else None
+        if LOGO_PATH.is_file():
+            shutil.copyfile(LOGO_PATH, Path(workdir) / LOGO_FILE)
 
         blocks = _build_blocks(
             screening,

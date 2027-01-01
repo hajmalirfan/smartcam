@@ -3,14 +3,15 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Loader from '../../components/common/Loader'
 import ScreeningResultPanel from '../../components/patient/ScreeningResult'
 import { AlertIcon } from '../../components/common/icons'
+import { useI18n } from '../../i18n/LanguageContext'
 import { screeningService } from '../../services/screeningService'
 import { asPdfBlob, saveBlob } from '../../utils/download'
 
-function formatDateTime(value) {
+function formatDateTime(value, locale) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString('en-US', {
+  return date.toLocaleString(locale, {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -28,6 +29,7 @@ export default function ScreeningResultPage() {
   const { screeningId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
+  const { t, locale } = useI18n()
 
   const preloaded = location.state?.screening
   const initial = preloaded && String(preloaded.id) === String(screeningId) ? preloaded : null
@@ -106,7 +108,7 @@ export default function ScreeningResultPage() {
     return (
       <div className="patient-page">
         <section className="panel-card" aria-busy="true">
-          <Loader label="Loading screening result..." />
+          <Loader label={t('Loading screening result...')} />
         </section>
       </div>
     )
@@ -120,21 +122,21 @@ export default function ScreeningResultPage() {
             <span className="empty-state__icon empty-state__icon--lg empty-state__icon--danger">
               <AlertIcon />
             </span>
-            <h3>Could not load this screening result</h3>
-            <p>{error || 'The screening result could not be found.'}</p>
+            <h3>{t('Could not load this screening result')}</h3>
+            <p>{t(error || 'The screening result could not be found.')}</p>
             <div className="empty-state__actions">
               <button
                 type="button"
                 className="btn btn--primary"
                 onClick={() => setReloadKey((value) => value + 1)}
               >
-                Try Again
+                {t('Try Again')}
               </button>
               <Link to="/patient/screening" className="btn btn--ghost">
-                New Screening
+                {t('New Screening')}
               </Link>
               <Link to="/patient" className="btn btn--ghost">
-                Back to Dashboard
+                {t('Back to Dashboard')}
               </Link>
             </div>
           </div>
@@ -158,27 +160,27 @@ export default function ScreeningResultPage() {
     }
   }
 
-  const dateText = formatDateTime(screening.created_at)
+  const dateText = formatDateTime(screening.created_at, locale)
 
   return (
     <div className="patient-page">
       <div className="page-heading">
         <div>
-          <h2>Screening Result</h2>
+          <h2>{t('Screening Result')}</h2>
           <p>
-            Screening #{screening.id}
+            {t('Screening #{id}', { id: screening.id })}
             {dateText ? ` - ${dateText}` : ''}
           </p>
         </div>
         <Link to="/patient/screening" className="btn btn--ghost">
-          New Screening
+          {t('New Screening')}
         </Link>
       </div>
 
       {downloadError ? (
         <div className="form-alert form-alert--error result-download-alert" role="alert">
           <AlertIcon />
-          <span>{downloadError}</span>
+          <span>{t(downloadError)}</span>
         </div>
       ) : null}
 

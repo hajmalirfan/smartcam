@@ -1,8 +1,10 @@
+import { getLocale } from '../i18n'
+
 export function formatDateTime(value) {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleString('en-US', {
+  return date.toLocaleString(getLocale(), {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -15,7 +17,7 @@ export function formatDate(value) {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return date.toLocaleDateString(getLocale(), { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 export function formatPercent(value) {

@@ -11,6 +11,7 @@ import {
   ShieldIcon,
   UploadIcon,
 } from '../common/icons'
+import { useI18n } from '../../i18n/LanguageContext'
 import ImagePreview from './ImagePreview'
 
 const CLASS_ORDER = ['normal', 'cataract', 'pterygium']
@@ -36,21 +37,31 @@ function toPercent(value) {
   return Math.round((Number(value) || 0) * 100)
 }
 
-function formatCheckValue(check) {
+function formatCheckValue(check, t) {
   const value = check?.value
   const threshold = check?.threshold
   if (check?.key === 'blur') {
-    return `Sharpness score ${Number(value).toFixed(1)} (minimum ${threshold})`
+    return t('Sharpness score {value} (minimum {threshold})', {
+      value: Number(value).toFixed(1),
+      threshold,
+    })
   }
   if (check?.key === 'brightness' && Array.isArray(threshold)) {
-    return `Brightness ${Number(value).toFixed(0)} / 255 (target ${threshold[0]}–${threshold[1]})`
+    return t('Brightness {value} / 255 (target {min}–{max})', {
+      value: Number(value).toFixed(0),
+      min: threshold[0],
+      max: threshold[1],
+    })
   }
   if (check?.key === 'eye_detected') {
     const count = Number(value) || 0
-    return `${count} ${count === 1 ? 'eye' : 'eyes'} detected`
+    return t(count === 1 ? '{count} eye detected' : '{count} eyes detected', { count })
   }
   if (check?.key === 'eye_open') {
-    return `Eye openness ${Number(value).toFixed(2)} (minimum ${threshold})`
+    return t('Eye openness {value} (minimum {threshold})', {
+      value: Number(value).toFixed(2),
+      threshold,
+    })
   }
   return value === null || value === undefined ? '' : String(value)
 }
@@ -99,6 +110,7 @@ export default function ScreeningResult({
   onDownloadReport,
   downloadingReport = false,
 }) {
+  const { t, bt } = useI18n()
   const quality = result.quality || { checks: [] }
   const checks = Array.isArray(quality.checks) ? quality.checks : []
   const orderedChecks = [
@@ -115,11 +127,13 @@ export default function ScreeningResult({
   const rejectEdge = Math.round(thresholds.review * 100)
   const acceptEdge = Math.round(thresholds.accept * 100)
   const confidencePercent = hasClassification ? toPercent(result.confidence) : null
-  const predictedLabel = result.predicted_class_label || CLASS_LABELS[result.predicted_class] || 'Unknown'
+  const predictedLabel = bt(
+    result.predicted_class_label || CLASS_LABELS[result.predicted_class] || 'Unknown',
+  )
 
   const probabilities = CLASS_ORDER.map((key) => ({
     key,
-    label: CLASS_LABELS[key],
+    label: t(CLASS_LABELS[key]),
     value: Math.max(0, Number(result.probabilities?.[key]) || 0),
   })).sort((a, b) => b.value - a.value)
   const topProbability = probabilities[0]?.value || 0
@@ -144,7 +158,7 @@ export default function ScreeningResult({
     <section
       className={`screening-result screening-result--${result.decision}`}
       aria-live="polite"
-      aria-label="Eye screening result"
+      aria-label={t('Eye screening result')}
     >
       <header className="screening-result__hero">
         <span className="screening-result__hero-icon" aria-hidden="true">
@@ -152,15 +166,18 @@ export default function ScreeningResult({
         </span>
         <div className="screening-result__hero-text">
           <span className={`screening-result__decision screening-result__decision--${result.decision}`}>
-            {result.decision_label || String(result.decision).toUpperCase()}
+            {bt(result.decision_label || String(result.decision).toUpperCase())}
           </span>
-          <h3>{hero.title}</h3>
-          <p>{hero.text}</p>
+          <h3>{t(hero.title)}</h3>
+          <p>{t(hero.text)}</p>
         </div>
         {hasClassification ? (
-          <div className="screening-result__score" aria-label={`Confidence ${confidencePercent}%`}>
+          <div
+            className="screening-result__score"
+            aria-label={t('Confidence {value}%', { value: confidencePercent })}
+          >
             <strong>{confidencePercent}%</strong>
-            <span>confidence</span>
+            <span>{t('confidence')}</span>
           </div>
         ) : null}
       </header>
@@ -176,21 +193,28 @@ export default function ScreeningResult({
           {hasClassification ? (
             <article className="result-card">
               <div className="result-card__head">
-                <h4>{classificationTitle}</h4>
+                <h4>{t(classificationTitle)}</h4>
                 {classifierChip ? (
-                  <span className={`result-chip ${classifierChip.className}`}>{classifierChip.label}</span>
+                  <span className={`result-chip ${classifierChip.className}`}>
+                    {t(classifierChip.label)}
+                  </span>
                 ) : null}
               </div>
 
               <div className="result-class">
                 <span className="result-class__name">{predictedLabel}</span>
-                <span className="result-class__confidence">{confidencePercent}% confidence</span>
+                <span className="result-class__confidence">
+                  {t('{value}% confidence', { value: confidencePercent })}
+                </span>
               </div>
               <p className="result-card__text">
-                {CLASS_DESCRIPTIONS[result.predicted_class] || 'Classification produced by the AI model.'}
+                {t(
+                  CLASS_DESCRIPTIONS[result.predicted_class] ||
+                    'Classification produced by the AI model.',
+                )}
               </p>
 
-              <ul className="prob-bars" aria-label="Class probabilities">
+              <ul className="prob-bars" aria-label={t('Class probabilities')}>
                 {probabilities.map((item) => (
                   <li
                     key={item.key}
@@ -212,7 +236,14 @@ export default function ScreeningResult({
                 <div
                   className="confidence-meter__track"
                   role="img"
-                  aria-label={`Decision scale: reject below ${rejectEdge}%, review ${rejectEdge} to ${acceptEdge}%, accept ${acceptEdge}% and above. This result: ${confidencePercent}%.`}
+                  aria-label={t(
+                    'Decision scale: reject below {reject}%, review {reject} to {accept}%, accept {accept}% and above. This result: {confidence}%.',
+                    {
+                      reject: rejectEdge,
+                      accept: acceptEdge,
+                      confidence: confidencePercent,
+                    },
+                  )}
                 >
                   <span
                     className="confidence-meter__zone confidence-meter__zone--reject"
@@ -232,50 +263,49 @@ export default function ScreeningResult({
                   />
                 </div>
                 <div className="confidence-meter__labels" aria-hidden="true">
-                  <span>REJECT &lt; {rejectEdge}%</span>
-                  <span>
-                    REVIEW {rejectEdge}–{acceptEdge}%
-                  </span>
-                  <span>ACCEPT ≥ {acceptEdge}%</span>
+                  <span>{t('REJECT < {reject}%', { reject: rejectEdge })}</span>
+                  <span>{t('REVIEW {reject}–{accept}%', { reject: rejectEdge, accept: acceptEdge })}</span>
+                  <span>{t('ACCEPT ≥ {accept}%', { accept: acceptEdge })}</span>
                 </div>
                 <p className="confidence-meter__caption">
-                  Initial thresholds from the project plan — not yet clinically validated.
+                  {t('Initial thresholds from the project plan — not yet clinically validated.')}
                 </p>
               </div>
 
               <p className="result-card__provenance">
-                Classifier: {classifier.name || 'Unknown'}
+                {t('Classifier: {name}', { name: bt(classifier.name || 'Unknown') })}
                 {classifier.version && classifier.version !== '-' ? ` v${classifier.version}` : ''}
               </p>
             </article>
           ) : (
             <article className="result-card">
               <div className="result-card__head">
-                <h4>AI classification</h4>
-                <span className="result-chip is-muted">Not run</span>
+                <h4>{t('AI classification')}</h4>
+                <span className="result-chip is-muted">{t('Not run')}</span>
               </div>
               <p className="result-card__text">
-                Classification only runs on images that pass every quality check, so no class or
-                confidence score was produced for this photo.
+                {t(
+                  'Classification only runs on images that pass every quality check, so no class or confidence score was produced for this photo.',
+                )}
               </p>
             </article>
           )}
 
           <article className="result-card">
             <div className="result-card__head">
-              <h4>Why this result</h4>
+              <h4>{t('Why this result')}</h4>
             </div>
             {Array.isArray(result.reasons) && result.reasons.length > 0 ? (
               <ul className="reason-list">
                 {result.reasons.map((reason, index) => (
-                  <li key={index}>{reason}</li>
+                  <li key={index}>{bt(reason)}</li>
                 ))}
               </ul>
             ) : null}
             {result.recommendation ? (
               <div className="result-recommendation">
-                <strong>What to do next</strong>
-                <p>{result.recommendation}</p>
+                <strong>{t('What to do next')}</strong>
+                <p>{bt(result.recommendation)}</p>
               </div>
             ) : null}
           </article>
@@ -284,11 +314,9 @@ export default function ScreeningResult({
         <div className="screening-result__col">
           <article className="result-card">
             <div className="result-card__head">
-              <h4>Image quality checks</h4>
-              <span
-                className={`result-chip ${quality.passed ? 'is-pass' : 'is-fail'}`}
-              >
-                {passedCount} / {orderedChecks.length} passed
+              <h4>{t('Image quality checks')}</h4>
+              <span className={`result-chip ${quality.passed ? 'is-pass' : 'is-fail'}`}>
+                {t('{passed} / {total} passed', { passed: passedCount, total: orderedChecks.length })}
               </span>
             </div>
             <ul className="quality-list">
@@ -302,11 +330,11 @@ export default function ScreeningResult({
                   </span>
                   <div className="quality-item__body">
                     <div className="quality-item__top">
-                      <strong>{check.label}</strong>
-                      <span>{check.passed ? 'Passed' : 'Failed'}</span>
+                      <strong>{bt(check.label)}</strong>
+                      <span>{check.passed ? t('Passed') : t('Failed')}</span>
                     </div>
-                    <p>{check.message}</p>
-                    <small>{formatCheckValue(check)}</small>
+                    <p>{bt(check.message)}</p>
+                    <small>{formatCheckValue(check, t)}</small>
                   </div>
                 </li>
               ))}
@@ -315,7 +343,7 @@ export default function ScreeningResult({
 
           <article className="result-card">
             <div className="result-card__head">
-              <h4>Report</h4>
+              <h4>{t('Report')}</h4>
             </div>
             {report ? (
               <div className="result-report">
@@ -323,15 +351,17 @@ export default function ScreeningResult({
                   <DocumentIcon />
                 </span>
                 <div>
-                  <strong>{report.title}</strong>
+                  <strong>{bt(report.title)}</strong>
                   <p>
                     {report.risk_level === 'review'
-                      ? 'Saved to your reports as “In review”. It will be updated after a specialist checks the image.'
-                      : 'Saved to your reports with the recommendation below.'}
+                      ? t(
+                          'Saved to your reports as “In review”. It will be updated after a specialist checks the image.',
+                        )
+                      : t('Saved to your reports with the recommendation below.')}
                   </p>
                 </div>
                 {reportBadge ? (
-                  <span className={`badge ${reportBadge.className}`}>{reportBadge.label}</span>
+                  <span className={`badge ${reportBadge.className}`}>{t(reportBadge.label)}</span>
                 ) : null}
               </div>
             ) : (
@@ -340,13 +370,17 @@ export default function ScreeningResult({
                   <DocumentIcon />
                 </span>
                 <div>
-                  <strong>No report was created</strong>
-                  <p>Reports are only created for images that pass the quality checks and produce a usable result.</p>
+                  <strong>{t('No report was created')}</strong>
+                  <p>
+                    {t(
+                      'Reports are only created for images that pass the quality checks and produce a usable result.',
+                    )}
+                  </p>
                 </div>
               </div>
             )}
             <Link to="/patient/reports" className="result-link">
-              View my reports
+              {t('View my reports')}
             </Link>
           </article>
         </div>
@@ -356,8 +390,8 @@ export default function ScreeningResult({
         <div className="screening-notice screening-notice--demo" role="note">
           <InfoIcon />
           <div>
-            <strong>Demo classifier — no trained AI model is installed yet</strong>
-            <p>{classifier.note}</p>
+            <strong>{t('Demo classifier — no trained AI model is installed yet')}</strong>
+            <p>{bt(classifier.note)}</p>
           </div>
         </div>
       ) : null}
@@ -365,9 +399,10 @@ export default function ScreeningResult({
       <div className="screening-disclaimer" role="note">
         <ShieldIcon />
         <p>
-          <strong>SmartEye is a screening aid, not a medical diagnosis.</strong> A high or low confidence
-          score does not prove that an eye is healthy or diseased. If you have eye pain, sudden vision
-          changes, flashes of light or severe redness, seek medical care promptly.
+          <strong>{t('SmartEye is a screening aid, not a medical diagnosis.')}</strong>{' '}
+          {t(
+            'A high or low confidence score does not prove that an eye is healthy or diseased. If you have eye pain, sudden vision changes, flashes of light or severe redness, seek medical care promptly.',
+          )}
         </p>
       </div>
 
@@ -385,36 +420,36 @@ export default function ScreeningResult({
             ) : (
               <DocumentIcon />
             )}
-            {downloadingReport ? 'Preparing PDF...' : 'Download Report (PDF)'}
+            {downloadingReport ? t('Preparing PDF...') : t('Download Report (PDF)')}
           </button>
         ) : null}
         {source === 'camera' ? (
           <>
             <button type="button" className="btn btn--primary" onClick={onRetake}>
               <CameraIcon />
-              Retake Photo
+              {t('Retake Photo')}
             </button>
             <button type="button" className="btn btn--ghost" onClick={onUploadAnother}>
               <UploadIcon />
-              Upload Another
+              {t('Upload Another')}
             </button>
           </>
         ) : (
           <>
             <button type="button" className="btn btn--primary" onClick={onUploadAnother}>
               <UploadIcon />
-              Upload Another
+              {t('Upload Another')}
             </button>
             {onRetake ? (
               <button type="button" className="btn btn--ghost" onClick={onRetake}>
                 <CameraIcon />
-                Take a Photo
+                {t('Take a Photo')}
               </button>
             ) : null}
           </>
         )}
         <Link to="/patient" className="btn btn--ghost">
-          Back to Dashboard
+          {t('Back to Dashboard')}
         </Link>
       </footer>
     </section>

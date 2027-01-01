@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     api_v1_prefix: str = "/api/v1"
 
-    # Local PostgreSQL database (SmartEye is created by scripts/setup or manually).
+    # PostgreSQL database (local or online, e.g. Neon with sslmode=require).
     database_url: str = "postgresql+psycopg2://smarteye:smarteye@127.0.0.1:5432/smarteye"
 
     # Comma-separated list of origins allowed to call the API from a browser.
@@ -58,6 +58,14 @@ class Settings(BaseSettings):
     ai_max_brightness: float = 210.0
     ai_ear_open_threshold: float = 0.16
     ai_blink_open_threshold: float = 0.55
+
+    # ------------------------------------------------------------------
+    # Gemini-powered SmartEye AI Assistant (Interactions API).
+    # ------------------------------------------------------------------
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-4-hydrogen"
+    gemini_api_url: str = "https://generativelanguage.googleapis.com/v1beta/interactions"
+    gemini_timeout_seconds: int = 180
 
     @property
     def cors_origin_list(self) -> list[str]:

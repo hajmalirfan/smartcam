@@ -9,6 +9,7 @@ import {
   RefreshIcon,
   UploadIcon,
 } from '../common/icons'
+import { useI18n } from '../../i18n/LanguageContext'
 
 // ---------------------------------------------------------------------------
 // Eye guide geometry (defined in a 400 x 300 SVG viewBox stretched over the
@@ -239,6 +240,7 @@ function eyeCropFromBox(bbox, videoWidth, videoHeight) {
  * eye is positioned inside the on-screen eye guide.
  */
 export default function CameraCapture({ open, onClose, onCapture, onSwitchToUpload }) {
+  const { t } = useI18n()
   const videoRef = useRef(null)
   const stageRef = useRef(null)
   const streamRef = useRef(null)
@@ -669,7 +671,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
       className="camera-modal"
       role="dialog"
       aria-modal="true"
-      aria-label="Eye camera capture"
+      aria-label={t('Eye camera capture')}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose?.()
       }}
@@ -681,15 +683,15 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
               <CameraIcon />
             </span>
             <div>
-              <strong>Eye Camera</strong>
-              <span>Focus on one eye — only the eye area is captured</span>
+              <strong>{t('Eye Camera')}</strong>
+              <span>{t('Focus on one eye — only the eye area is captured')}</span>
             </div>
           </div>
           <button
             type="button"
             className="camera-dialog__close"
             onClick={onClose}
-            aria-label="Close camera"
+            aria-label={t('Close camera')}
           >
             <CloseIcon />
           </button>
@@ -708,13 +710,13 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
               {status === 'starting' ? (
                 <div className="camera-stage__overlay" role="status">
                   <span className="camera-stage__spinner" aria-hidden="true" />
-                  <p>Starting camera...</p>
+                  <p>{t('Starting camera...')}</p>
                 </div>
               ) : (
                 <>
                   <span className="camera-stage__badge">
                     <i aria-hidden="true" />
-                    Camera live
+                    {t('Camera live')}
                   </span>
 
                   <svg
@@ -771,7 +773,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
                     ) : (
                       <EyeIcon />
                     )}
-                    {effectiveGuide.message}
+                    {t(effectiveGuide.message)}
                   </span>
                 </>
               )}
@@ -783,10 +785,10 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
               <img
                 className="camera-stage__shot"
                 src={captured.url}
-                alt="Captured eye photo preview"
+                alt={t('Captured eye photo preview')}
               />
               <span className="camera-stage__badge camera-stage__badge--ok">
-                Eye photo captured
+                {t('Eye photo captured')}
               </span>
             </>
           ) : null}
@@ -796,8 +798,8 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
               <span className="camera-stage__error-icon" aria-hidden="true">
                 <AlertIcon />
               </span>
-              <h3>Camera unavailable</h3>
-              <p>{error}</p>
+              <h3>{t('Camera unavailable')}</h3>
+              <p>{t(error)}</p>
               <div className="camera-stage__error-actions">
                 <button
                   type="button"
@@ -805,12 +807,12 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
                   onClick={() => setAttempt((value) => value + 1)}
                 >
                   <RefreshIcon />
-                  Try Again
+                  {t('Try Again')}
                 </button>
                 {onSwitchToUpload ? (
                   <button type="button" className="btn btn--ghost-light" onClick={handleSwitchToUpload}>
                     <UploadIcon />
-                    Upload Image Instead
+                    {t('Upload Image Instead')}
                   </button>
                 ) : null}
               </div>
@@ -822,37 +824,42 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
           {status === 'captured' ? (
             <>
               <p className="camera-dialog__hint">
-                Only your eye area is included in this photo. Happy with it? Use it to start the
-                quality check and AI analysis.
+                {t(
+                  'Only your eye area is included in this photo. Happy with it? Use it to start the quality check and AI analysis.',
+                )}
               </p>
               <div className="camera-dialog__actions">
                 <button type="button" className="btn btn--ghost" onClick={handleRetake}>
                   <RefreshIcon />
-                  Retake
+                  {t('Retake')}
                 </button>
                 <button type="button" className="btn btn--primary" onClick={handleUsePhoto}>
                   <CameraIcon />
-                  Use Photo &amp; Analyse
+                  {t('Use Photo & Analyse')}
                 </button>
               </div>
             </>
           ) : status === 'error' ? (
             <>
-              <p className="camera-dialog__hint">Your photo is only captured when you press the button.</p>
+              <p className="camera-dialog__hint">
+                {t('Your photo is only captured when you press the button.')}
+              </p>
               <div className="camera-dialog__actions">
                 <button type="button" className="btn btn--ghost" onClick={onClose}>
-                  Close
+                  {t('Close')}
                 </button>
               </div>
             </>
           ) : (
             <>
               <p className="camera-dialog__hint">
-                Align one eye inside the guide. Capture unlocks when an open eye is detected.
+                {t(
+                  'Align one eye inside the guide. Capture unlocks when an open eye is detected.',
+                )}
               </p>
               <div className="camera-dialog__actions">
                 <button type="button" className="btn btn--ghost" onClick={onClose}>
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="button"
@@ -861,7 +868,7 @@ export default function CameraCapture({ open, onClose, onCapture, onSwitchToUplo
                   disabled={!canCapture}
                 >
                   <CameraIcon />
-                  Capture Eye Photo
+                  {t('Capture Eye Photo')}
                 </button>
               </div>
             </>

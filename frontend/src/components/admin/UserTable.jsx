@@ -1,18 +1,20 @@
+import { useI18n } from '../../i18n/LanguageContext'
 import { formatDate, initialsFor } from '../../utils/format'
 
 export default function UserTable({ users, onToggle, busyId, currentUserId }) {
+  const { t } = useI18n()
   return (
     <div className="admin-table-wrap">
       <table className="admin-table">
         <thead>
           <tr>
-            <th scope="col">User</th>
-            <th scope="col">Role</th>
-            <th scope="col">Status</th>
-            <th scope="col">Screenings</th>
-            <th scope="col">Joined</th>
+            <th scope="col">{t('User')}</th>
+            <th scope="col">{t('Role')}</th>
+            <th scope="col">{t('Status')}</th>
+            <th scope="col">{t('Screenings')}</th>
+            <th scope="col">{t('Joined')}</th>
             <th scope="col" className="admin-table__actions">
-              Action
+              {t('Action')}
             </th>
           </tr>
         </thead>
@@ -28,26 +30,26 @@ export default function UserTable({ users, onToggle, busyId, currentUserId }) {
                       {initialsFor(user.full_name, user.email)}
                     </span>
                     <div>
-                      <strong>{user.full_name || 'Unnamed user'}</strong>
+                      <strong>{user.full_name || t('Unnamed user')}</strong>
                       <span>{user.email}</span>
                     </div>
                   </div>
                 </td>
                 <td>
                   <span className={`badge ${user.role === 'admin' ? 'badge--violet' : 'badge--blue'}`}>
-                    {user.role === 'admin' ? 'Administrator' : 'Patient'}
+                    {user.role === 'admin' ? t('Administrator') : t('Patient')}
                   </span>
                 </td>
                 <td>
                   <span className={`badge ${user.is_active ? 'badge--green' : 'badge--slate'}`}>
-                    {user.is_active ? 'Active' : 'Inactive'}
+                    {user.is_active ? t('Active') : t('Inactive')}
                   </span>
                 </td>
                 <td>{user.screening_count}</td>
                 <td>{formatDate(user.created_at)}</td>
                 <td className="admin-table__actions">
                   {isSelf ? (
-                    <span className="admin-table__self">Current account</span>
+                    <span className="admin-table__self">{t('Current account')}</span>
                   ) : (
                     <button
                       type="button"
@@ -59,7 +61,11 @@ export default function UserTable({ users, onToggle, busyId, currentUserId }) {
                       {busy ? (
                         <span className="spinner" aria-hidden="true" />
                       ) : null}
-                      {busy ? 'Saving...' : user.is_active ? 'Deactivate' : 'Activate'}
+                      {busy
+                        ? t('Saving...')
+                        : user.is_active
+                          ? t('Deactivate')
+                          : t('Activate')}
                     </button>
                   )}
                 </td>

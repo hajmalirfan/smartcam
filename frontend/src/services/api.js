@@ -1,3 +1,5 @@
+import { translateCurrent } from '../i18n'
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '')
 
 const STORAGE_KEY = 'smarteye.auth'
@@ -90,7 +92,7 @@ async function parseError(response) {
     message = detail
   } else if (Array.isArray(detail)) {
     // FastAPI validation errors: [{ loc, msg, type }, ...]
-    message = 'Please check the information you entered.'
+    message = translateCurrent('Please check the information you entered.')
   } else if (detail && typeof detail === 'object') {
     message = detail.message || detail.msg || ''
     code = detail.code || null
@@ -98,7 +100,7 @@ async function parseError(response) {
 
   if (!code && typeof payload?.code === 'string') code = payload.code
 
-  return new ApiError(message || response.statusText || 'Request failed.', {
+  return new ApiError(message || response.statusText || translateCurrent('Request failed.'), {
     status: response.status,
     code,
   })
@@ -121,9 +123,10 @@ async function send(path, { method = 'GET', body, headers, signal, accessToken }
     })
   } catch (error) {
     if (error?.name === 'AbortError') throw error
-    throw new ApiError('Unable to reach the server. Please check your connection and try again.', {
-      code: 'NETWORK_ERROR',
-    })
+    throw new ApiError(
+      translateCurrent('Unable to reach the server. Please check your connection and try again.'),
+      { code: 'NETWORK_ERROR' },
+    )
   }
 
   return response

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import Brand from '../common/Brand'
+import Brand, { LogoMark } from '../common/Brand'
 import {
   DocumentIcon,
   HomeIcon,
@@ -11,6 +11,8 @@ import {
   UserIcon,
 } from '../common/icons'
 import { useAuth } from '../../context/AuthContext'
+import { useI18n } from '../../i18n/LanguageContext'
+import LanguageSwitcher from '../common/LanguageSwitcher'
 import AIChat from '../common/AIChat'
 import { initialsFor } from '../../utils/format'
 
@@ -35,6 +37,7 @@ const PAGE_TITLES = {
  */
 export default function AdminLayout() {
   const { user, logout } = useAuth()
+  const { t } = useI18n()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
@@ -50,8 +53,8 @@ export default function AdminLayout() {
   }, [location.pathname])
 
   useEffect(() => {
-    document.title = `${pageTitle} · SmartEye Admin`
-  }, [pageTitle])
+    document.title = `${t(pageTitle)} · SmartEye Admin`
+  }, [pageTitle, t])
 
   // The floating chat panel is not needed on the dedicated assistant page.
   useEffect(() => {
@@ -73,21 +76,21 @@ export default function AdminLayout() {
         type="button"
         className={`patient-sidebar-overlay${sidebarOpen ? ' is-visible' : ''}`}
         onClick={() => setSidebarOpen(false)}
-        aria-label="Close navigation menu"
+        aria-label={t('Close navigation menu')}
         tabIndex={sidebarOpen ? 0 : -1}
       />
 
       <aside
         className={`patient-sidebar${sidebarOpen ? ' is-open' : ''}`}
-        aria-label="Administrator navigation"
+        aria-label={t('Administrator navigation')}
       >
         <div className="patient-sidebar__brand">
-          <Brand tagline={false} tone="light" />
+          <Brand />
         </div>
 
-        <p className="patient-sidebar__label">Administration</p>
+        <p className="patient-sidebar__label">{t('Administration')}</p>
 
-        <nav className="patient-nav" aria-label="Main">
+        <nav className="patient-nav" aria-label={t('Main')}>
           {NAV_ITEMS.map(({ to, label, icon: ItemIcon, end }) => (
             <NavLink
               key={to}
@@ -98,7 +101,7 @@ export default function AdminLayout() {
               <span className="patient-nav__icon">
                 <ItemIcon />
               </span>
-              <span>{label}</span>
+              <span>{t(label)}</span>
             </NavLink>
           ))}
         </nav>
@@ -111,13 +114,13 @@ export default function AdminLayout() {
           </span>
           <div className="patient-sidebar__user-text">
             <strong title={displayName}>{displayName}</strong>
-            <span title={email}>{email || 'Administrator'}</span>
+            <span title={email}>{email || t('Administrator')}</span>
           </div>
         </div>
 
         <button type="button" className="patient-signout" onClick={logout}>
           <LogoutIcon />
-          <span>Sign Out</span>
+          <span>{t('Sign Out')}</span>
         </button>
       </aside>
 
@@ -130,21 +133,26 @@ export default function AdminLayout() {
               setChatOpen(false)
               setSidebarOpen(true)
             }}
-            aria-label="Open navigation menu"
+            aria-label={t('Open navigation menu')}
             aria-expanded={sidebarOpen}
           >
             <MenuIcon />
           </button>
 
+          <span className="patient-topbar__logo" aria-hidden="true">
+            <LogoMark />
+          </span>
+
           <div className="patient-topbar__title">
-            <span>Admin Console</span>
-            <h1>{pageTitle}</h1>
+            <span>{t('Admin Console')}</span>
+            <h1>{t(pageTitle)}</h1>
           </div>
 
           <div className="patient-topbar__actions">
+            <LanguageSwitcher />
             <span className="admin-topbar__badge">
               <ShieldIcon />
-              Administrator
+              {t('Administrator')}
             </span>
             <span
               className="patient-avatar patient-avatar--top"
@@ -169,11 +177,11 @@ export default function AdminLayout() {
             setSidebarOpen(false)
             setChatOpen(true)
           }}
-          aria-label="Open SmartEye AI Assistant"
+          aria-label={t('Open SmartEye AI Assistant')}
           title="SmartEye AI"
         >
           <span className="ai-launcher__icon" aria-hidden="true">
-            <SparklesIcon />
+            <LogoMark />
           </span>
         </button>
       ) : null}

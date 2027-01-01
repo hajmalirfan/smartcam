@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/LanguageContext'
 import { formatDateTime, formatPercent } from '../../utils/format'
 
 const DECISION_META = {
@@ -12,17 +13,18 @@ const REVIEW_STATUS_META = {
 }
 
 export default function ScreeningTable({ items }) {
+  const { t, bt } = useI18n()
   return (
     <div className="admin-table-wrap">
       <table className="admin-table">
         <thead>
           <tr>
-            <th scope="col">Patient</th>
-            <th scope="col">AI result</th>
-            <th scope="col">Confidence</th>
-            <th scope="col">Decision</th>
-            <th scope="col">Review</th>
-            <th scope="col">Date</th>
+            <th scope="col">{t('Patient')}</th>
+            <th scope="col">{t('AI result')}</th>
+            <th scope="col">{t('Confidence')}</th>
+            <th scope="col">{t('Decision')}</th>
+            <th scope="col">{t('Review')}</th>
+            <th scope="col">{t('Date')}</th>
           </tr>
         </thead>
         <tbody>
@@ -37,25 +39,25 @@ export default function ScreeningTable({ items }) {
                 <td>
                   <div className="admin-table__user admin-table__user--plain">
                     <div>
-                      <strong>{item.patient_name || 'Unnamed patient'}</strong>
+                      <strong>{item.patient_name || t('Unnamed patient')}</strong>
                       <span>{item.patient_email}</span>
                     </div>
                   </div>
                 </td>
                 <td>
                   {item.predicted_class_label ? (
-                    <span className="admin-table__result">{item.predicted_class_label}</span>
+                    <span className="admin-table__result">{bt(item.predicted_class_label)}</span>
                   ) : (
-                    <span className="admin-table__muted">Not analysed</span>
+                    <span className="admin-table__muted">{t('Not analysed')}</span>
                   )}
                 </td>
                 <td>{formatPercent(item.confidence)}</td>
                 <td>
-                  <span className={`badge ${decision.className}`}>{decision.label}</span>
+                  <span className={`badge ${decision.className}`}>{bt(decision.label)}</span>
                 </td>
                 <td>
                   {review ? (
-                    <span className={`badge ${review.className}`}>{review.label}</span>
+                    <span className={`badge ${review.className}`}>{t(review.label)}</span>
                   ) : (
                     <span className="admin-table__muted">—</span>
                   )}

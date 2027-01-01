@@ -12,6 +12,8 @@ import {
   UserIcon,
 } from '../../components/common/icons'
 import { useAuth } from '../../context/AuthContext'
+import { useI18n } from '../../i18n/LanguageContext'
+import LanguageSwitcher from '../../components/common/LanguageSwitcher'
 import { ApiError } from '../../services/api'
 import { authService } from '../../services/authService'
 
@@ -69,6 +71,7 @@ function PasswordField({
   onToggleShow,
   inputRef,
 }) {
+  const { t } = useI18n()
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
 
   return (
@@ -98,7 +101,7 @@ function PasswordField({
           type="button"
           className="password-toggle"
           onClick={onToggleShow}
-          aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          aria-label={show ? t('Hide password') : t('Show password')}
           aria-pressed={show}
           disabled={disabled}
         >
@@ -107,7 +110,7 @@ function PasswordField({
       </div>
       {error ? (
         <p className="field-error" id={`${id}-error`}>
-          {error}
+          {t(error)}
         </p>
       ) : hint ? (
         <p className="field-hint" id={`${id}-hint`}>
@@ -121,6 +124,7 @@ function PasswordField({
 export default function Register() {
   const navigate = useNavigate()
   const { user, initializing } = useAuth()
+  const { t } = useI18n()
 
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -218,19 +222,22 @@ export default function Register() {
   return (
     <main className="auth-shell auth-shell--register">
       <AuthBackdrop />
+      <div className="auth-lang">
+        <LanguageSwitcher />
+      </div>
 
       <section className="login-card login-card--register" aria-labelledby="register-heading">
         <Brand />
 
         <div className="login-intro">
-          <h1 id="register-heading">Create your account</h1>
-          <p>Register as a patient to start screening your eyes with SmartEye.</p>
+          <h1 id="register-heading">{t('Create your account')}</h1>
+          <p>{t('Register as a patient to start screening your eyes with SmartEye.')}</p>
         </div>
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
           <div className={`field${fieldErrors.fullName ? ' field--error' : ''}`}>
             <label className="field-label" htmlFor="fullName">
-              Full Name
+              {t('Full Name')}
             </label>
             <div className="field-control">
               <span className="field-icon">
@@ -242,7 +249,7 @@ export default function Register() {
                 name="fullName"
                 type="text"
                 className="field-input"
-                placeholder="Enter your full name"
+                placeholder={t('Enter your full name')}
                 autoComplete="name"
                 maxLength={120}
                 value={fullName}
@@ -258,14 +265,14 @@ export default function Register() {
             </div>
             {fieldErrors.fullName ? (
               <p className="field-error" id="fullName-error">
-                {fieldErrors.fullName}
+                {t(fieldErrors.fullName)}
               </p>
             ) : null}
           </div>
 
           <div className={`field${fieldErrors.email ? ' field--error' : ''}`}>
             <label className="field-label" htmlFor="email">
-              Email Address
+              {t('Email Address')}
             </label>
             <div className="field-control">
               <span className="field-icon">
@@ -277,7 +284,7 @@ export default function Register() {
                 name="email"
                 type="email"
                 className="field-input"
-                placeholder="Enter your email address"
+                placeholder={t('Enter your email address')}
                 autoComplete="email"
                 inputMode="email"
                 autoCapitalize="none"
@@ -294,15 +301,15 @@ export default function Register() {
             </div>
             {fieldErrors.email ? (
               <p className="field-error" id="email-error">
-                {fieldErrors.email}
+                {t(fieldErrors.email)}
               </p>
             ) : null}
           </div>
 
           <PasswordField
             id="password"
-            label="Password"
-            placeholder="Create a password"
+            label={t('Password')}
+            placeholder={t('Create a password')}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value)
@@ -313,7 +320,7 @@ export default function Register() {
               }
             }}
             error={fieldErrors.password}
-            hint={PASSWORD_HINT}
+            hint={t(PASSWORD_HINT)}
             autoComplete="new-password"
             disabled={submitting}
             show={showPassword}
@@ -323,8 +330,8 @@ export default function Register() {
 
           <PasswordField
             id="confirmPassword"
-            label="Confirm Password"
-            placeholder="Re-enter your password"
+            label={t('Confirm Password')}
+            placeholder={t('Re-enter your password')}
             value={confirmPassword}
             onChange={(event) => {
               setConfirmPassword(event.target.value)
@@ -341,7 +348,7 @@ export default function Register() {
           {formError ? (
             <div className="form-alert form-alert--error" role="alert">
               <AlertIcon />
-              <span>{formError}</span>
+              <span>{t(formError)}</span>
             </div>
           ) : null}
 
@@ -349,21 +356,21 @@ export default function Register() {
             {submitting ? (
               <>
                 <span className="spinner" aria-hidden="true" />
-                <span>Creating account...</span>
+                <span>{t('Creating account...')}</span>
               </>
             ) : (
-              'Create Account'
+              t('Create Account')
             )}
           </button>
         </form>
 
         <p className="signup-row">
-          Already have an account? <Link to="/login">Sign In</Link>
+          {t('Already have an account?')} <Link to="/login">{t('Sign In')}</Link>
         </p>
 
         <p className="trust-note">
           <ShieldIcon />
-          <span>Your privacy matters. Your health information is protected.</span>
+          <span>{t('Your privacy matters. Your health information is protected.')}</span>
         </p>
       </section>
     </main>

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertIcon, CloseIcon, DocumentIcon } from '../common/icons'
+import { useI18n } from '../../i18n/LanguageContext'
 import { adminService } from '../../services/adminService'
 import { formatDateTime, formatPercent } from '../../utils/format'
 
 export default function ReviewModal({ item, onClose, onReviewed }) {
+  const { t, bt } = useI18n()
   const [note, setNote] = useState('')
   const [action, setAction] = useState(null) // null | 'accept' | 'reject'
   const [error, setError] = useState('')
@@ -99,9 +101,9 @@ export default function ReviewModal({ item, onClose, onReviewed }) {
       >
         <div className="admin-modal__header">
           <div>
-            <h3 id="review-modal-title">Review screening #{item.id}</h3>
+            <h3 id="review-modal-title">{t('Review screening #{id}', { id: item.id })}</h3>
             <p>
-              {item.patient_name || 'Unnamed patient'} · {item.patient_email}
+              {item.patient_name || t('Unnamed patient')} · {item.patient_email}
             </p>
           </div>
           <button
@@ -109,7 +111,7 @@ export default function ReviewModal({ item, onClose, onReviewed }) {
             className="admin-modal__close"
             onClick={onClose}
             disabled={busy}
-            aria-label="Close review dialog"
+            aria-label={t('Close review dialog')}
           >
             <CloseIcon />
           </button>
@@ -120,29 +122,29 @@ export default function ReviewModal({ item, onClose, onReviewed }) {
             {imageLoading ? (
               <span className="admin-review__loading">
                 <span className="spinner" aria-hidden="true" />
-                Loading eye image...
+                {t('Loading eye image...')}
               </span>
             ) : null}
             {!imageLoading && imageError ? (
-              <span className="admin-review__loading">{imageError}</span>
+              <span className="admin-review__loading">{t(imageError)}</span>
             ) : null}
             {!imageLoading && imageUrl && !isPdf ? (
               <img
                 src={imageUrl}
-                alt={`Eye image submitted for screening ${item.id}`}
+                alt={t('Eye image submitted for screening {id}', { id: item.id })}
               />
             ) : null}
             {!imageLoading && imageUrl && isPdf ? (
               <div className="admin-review__file">
                 <DocumentIcon />
-                <span>This patient uploaded a PDF document.</span>
+                <span>{t('This patient uploaded a PDF document.')}</span>
                 <a
                   href={imageUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="btn btn--ghost"
                 >
-                  Open PDF
+                  {t('Open PDF')}
                 </a>
               </div>
             ) : null}
@@ -151,22 +153,24 @@ export default function ReviewModal({ item, onClose, onReviewed }) {
           <div className="admin-review__details">
             <div className="admin-review__summary">
               <span className="badge badge--amber">
-                AI suggestion: {item.predicted_class_label || 'Unclassified'}
+                {t('AI suggestion: {label}', {
+                  label: bt(item.predicted_class_label || 'Unclassified'),
+                })}
               </span>
               <span className="badge badge--blue">
-                Confidence {formatPercent(item.confidence)}
+                {t('Confidence {value}', { value: formatPercent(item.confidence) })}
               </span>
             </div>
             <p className="admin-review__date">
-              Submitted {formatDateTime(item.created_at)}
+              {t('Submitted {date}', { date: formatDateTime(item.created_at) })}
             </p>
 
             {reasons.length > 0 ? (
               <div>
-                <p className="admin-review__label">Why a human is reviewing</p>
+                <p className="admin-review__label">{t('Why a human is reviewing')}</p>
                 <ul className="admin-review__reasons">
                   {reasons.map((reason) => (
-                    <li key={reason}>{reason}</li>
+                    <li key={reason}>{bt(reason)}</li>
                   ))}
                 </ul>
               </div>
@@ -174,7 +178,7 @@ export default function ReviewModal({ item, onClose, onReviewed }) {
 
             <div>
               <label htmlFor="review-note" className="admin-review__label">
-                Reviewer note (optional)
+                {t('Reviewer note (optional)')}
               </label>
               <textarea
                 id="review-note"
@@ -183,20 +187,21 @@ export default function ReviewModal({ item, onClose, onReviewed }) {
                 maxLength={1000}
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder="Add a short note for the patient record..."
+                placeholder={t('Add a short note for the patient record...')}
                 disabled={busy}
               />
             </div>
 
             <p className="admin-review__hint">
-              Accepting confirms the AI result and updates the patient&apos;s report. Rejecting
-              removes the pending report and asks the patient to retake the photo.
+              {t(
+                "Accepting confirms the AI result and updates the patient's report. Rejecting removes the pending report and asks the patient to retake the photo.",
+              )}
             </p>
 
             {error ? (
               <div className="form-alert form-alert--error" role="alert">
                 <AlertIcon />
-                <span>{error}</span>
+                <span>{t(error)}</span>
               </div>
             ) : null}
           </div>
@@ -204,7 +209,7 @@ export default function ReviewModal({ item, onClose, onReviewed }) {
 
         <div className="admin-modal__footer">
           <button type="button" className="btn btn--ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"
@@ -214,7 +219,7 @@ export default function ReviewModal({ item, onClose, onReviewed }) {
             aria-busy={action === 'reject'}
           >
             {action === 'reject' ? <span className="spinner" aria-hidden="true" /> : null}
-            {action === 'reject' ? 'Rejecting...' : 'Reject result'}
+            {action === 'reject' ? t('Rejecting...') : t('Reject result')}
           </button>
           <button
             type="button"
@@ -224,7 +229,7 @@ export default function ReviewModal({ item, onClose, onReviewed }) {
             aria-busy={action === 'accept'}
           >
             {action === 'accept' ? <span className="spinner" aria-hidden="true" /> : null}
-            {action === 'accept' ? 'Accepting...' : 'Accept result'}
+            {action === 'accept' ? t('Accepting...') : t('Accept result')}
           </button>
         </div>
       </div>
